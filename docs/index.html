@@ -330,8 +330,9 @@ function checkCard(){if(!N?.check)return'';const c=JSON.parse(N.check()),bad=CHE
 const esc=s=>String(s).replace(/[&<>"]/g,x=>'&#'+x.charCodeAt(0)+';');
 const profView=()=>`<h1>Profil</h1><div class="scroll pro"><section id="boga"></section>${dial(DIAL[0])}${recCard()}<div class="avg"><div class="lab">Koşu başına ortalama</div><span class="num" id="avg"></span><small>kcal</small><div class="lab" id="avgN"></div></div><div class="sex" role="group" aria-label="Cinsiyet">Cinsiyet<div>${Object.entries(CINS).map(([k,[l]])=>`<button data-c="${k}">${l}</button>`).join('')}</div></div>
   ${DIAL.slice(1).map(dial).join('')}
-  <label class="sw"><span>Uygulama sesleri<small>Dokunma, kilometre ve koş, yürü anonsları</small></span><input type="checkbox" role="switch" data-all ${prefs.sus?'':'checked'}></label>
+  <label class="sw"><span>Uygulama sesleri<small>Dokunma, kilometre ve koş, yürü sesleri</small></span><input type="checkbox" role="switch" data-all ${prefs.sus?'':'checked'}></label>
   <label class="sw" id="tapSw" ${prefs.sus?'hidden':''}>Dokunma sesleri<input type="checkbox" role="switch" data-snd ${prefs.ses===false?'':'checked'}></label>
+  ${N?.card?`<label class="sw"><span>Kilit ekranında göster<small>Süre, km, tempo, kalori. Koşarken çalan müziği durdurabilir</small></span><input type="checkbox" role="switch" data-card ${prefs.kart===false?'':'checked'}></label>`:''}
   <section class="check" id="check">${checkCard()}</section>
   <details class="how"><summary>Nasıl hesaplıyoruz?<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p id="c0"></p><ol>
   <li><b>Dinlenirken yaktığın.</b> Cinsiyet, kilo, boy ve yaşından günlük temel enerjin bulunur.<span class="calc" id="c1"></span></li>
@@ -436,10 +437,11 @@ $('#phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(d.n)play('tab');else if(!['go','end','del'].includes(d.a))play('tap');
   if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d*(PLAN.find(x=>x[0]===k)?.[5]||1))}else if(d.l){peek=+d.l;$('#boga').innerHTML=bullCard()}else if(d.n)go(d.n);else if(d.fix)N.fix(d.fix);else if(d.p){prefs.aralik=d.p==='1';save('bf_prefs',prefs);planUpdate()}else if(d.t){const r=runs().find(x=>x.date===+d.t);go('hist');sel=r;render()}else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
 $('#phone').addEventListener('input',e=>{const d=e.target.closest('.dial');if(d&&prefs[d.dataset.k]!==+e.target.value){setPref(d.dataset.k,+e.target.value);tick()}
+  if('card' in e.target.dataset){prefs.kart=e.target.checked;save('bf_prefs',prefs);N.card(prefs.kart);play('tap')}
   if('all' in e.target.dataset){prefs.sus=!e.target.checked;save('bf_prefs',prefs);N?.mute?.(prefs.sus);$('#tapSw').hidden=prefs.sus;play('tap')}
   if('snd' in e.target.dataset){prefs.ses=e.target.checked;save('bf_prefs',prefs);play('tap')}});
 $('#demo').onchange=()=>{if(screen==='hist')go('hist');if(screen==='prof')profUpdate()};
-if(N){N.mute?.(!!prefs.sus);take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;sync();if($('#check'))$('#check').innerHTML=checkCard()})}
+if(N){N.mute?.(!!prefs.sus);N.card?.(prefs.kart!==false);take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;sync();if($('#check'))$('#check').innerHTML=checkCard()})}
 else setInterval(()=>{if(live.state!==1)return;const k=Math.floor(live.m/1000);for(let i=$('#fast').checked?60:1;i--;)step(live);
   const n=Math.floor(live.m/1000);if(n>k)lapDone(),chime(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);
   if(live.plan){const c=phase(live.plan,live.sec);if(c!==cue){cue=c;chime(c%2&&c!==2*live.plan[2]-1);toast(c===2*live.plan[2]-1?'Aralıklar bitti':c%2?'Yürü':'Koş')}}update()},1000);

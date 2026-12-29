@@ -14,27 +14,29 @@
     const [run, walk, reps] = plan, s = seconds(), c = run + walk;
     return !reps ? -1 : s >= reps * c - walk ? 2 * reps - 1 : 2 * Math.floor(s / c) + (s % c >= run ? 1 : 0);
   }
-  const spoken = s => [s >= 60 && `${Math.floor(s / 60)} dakika`, s % 60 > 0 && `${s % 60} saniye`].filter(Boolean).join(' ');
-  function announce(text, low) {
+  function announce(text) {
     if (muted) return;
-    window.chime?.(low); setTimeout(() => say(text), 700);
+    window.chime?.(); setTimeout(() => say(text), 700);
   }
   setInterval(() => {
     const n = phase();
-    if (state !== 1 || document.hidden || n === cue) return;
+    if (state !== 1 || (document.hidden && !card) || n === cue) return;
     cue = n;
-    if (n === 2 * plan[2] - 1) announce('Aralıklar bitti. Eline sağlık.');
-    else if (n % 2) announce(`Yürü. ${spoken(plan[1])}.`, true);
-    else announce(`Koş. ${spoken(plan[0])}.`);
+    if (!muted) window.chime?.(n % 2 === 1 && n !== 2 * plan[2] - 1); // yalnızca ses: koşuda tiz, yürüyüşte pes
   }, 500);
   // Sayfa kapanırsa koşu kaybolmasın
   function keep() {
     savedAt = Date.now();
-    try { state ? localStorage.setItem(KEY, JSON.stringify({ meters, ms: banked + (state === 1 ? Date.now() - since : 0), segments, laps, plan })) : localStorage.removeItem(KEY); } catch (e) {}
+    try { state ? localStorage.setItem(KEY, JSON.stringify({ meters, ms: banked + (state === 1 ? Date.now() - since : 0), segments, laps, plan, run: state === 1, at: Date.now() })) : localStorage.removeItem(KEY); } catch (e) {}
   }
   try {
     const o = JSON.parse(localStorage.getItem(KEY));
-    if (o) { state = 2; meters = o.meters; banked = o.ms; segments = o.segments; laps = o.laps || []; plan = o.plan || plan; cue = phase(); }
+    if (o) {
+      state = 2; meters = o.meters; banked = o.ms; segments = o.segments; laps = o.laps || []; plan = o.plan || plan;
+      // iPhone kilitliyken sayfayı kapatmışsa koşu sürüyordu: aradaki süreyi de say
+      if (o.run && Date.now() - o.at < 3 * 3600e3) { state = 1; since = lastSeen = o.at; last = segments.at(-1)?.at(-1) || null; lastAt = o.ms / 1000; slept = true; }
+      cue = phase();
+    }
   } catch (e) {}
 
   async function awake(on) { // koşarken ekran kapanmasın
@@ -46,19 +48,20 @@
   function say(text) {
     try { const u = new SpeechSynthesisUtterance(text); u.lang = 'tr-TR'; speechSynthesis.speak(u); } catch (e) {}
   }
-  // iPhone arka planda konum vermez: aradaki süreyi sayma, rotayı düz çizgiyle birleştirme
-  function skipGap(now) {
+  // iPhone kilitliyken konum vermez: süre saatten sayılır, mesafe iki konum arasındaki düz çizgidir
+  const FAST = 7; // m/sn; bundan hızlısı koşu değildir
+  function bridge(now, p) {
     const was = slept; slept = false; // ekran açıkken GPS'in gecikmesi buna girmez
-    if (!was || state !== 1 || !lastSeen || now - lastSeen < GAP) return;
-    since += now - Math.max(lastSeen, since);
-    last = null; segments.push([]);
-    window.toast?.('Ekran kapalıyken kayıt durdu, devam ediyor');
+    const away = (now - lastSeen) / 1000;
+    if (!was || state !== 1 || !lastSeen || away * 1000 < GAP) return;
+    if (last && dist(last, p) / away > FAST) { last = null; segments.push([]); }
+    window.toast?.(`Ekran kapalıyken ${Math.floor(away / 60)} dk ${Math.floor(away % 60)} sn sayıldı, mesafe yaklaşık`);
   }
   function seen(g) {
     const now = Date.now(), p = [g.coords.latitude, g.coords.longitude];
     denied = false;
-    skipGap(now); lastSeen = now;
-    if (g.coords.accuracy > 25) { here ??= p; return; }
+    if (g.coords.accuracy > 25) { here ??= p; if (!slept) lastSeen = now; return; } // dönüşte iyi konumu bekle
+    bridge(now, p); lastSeen = now;
     here = p;
     if (state !== 1) return;
     const d = last ? dist(last, p) : 0;
@@ -75,6 +78,40 @@
     }
     if (now - savedAt > 5000) keep();
   }
+  // Kilit ekranı: iPhone web sayfasına canlı bildirim vermez, ama ses çalan sayfanın kartını gösterir.
+  // Sessiz bir ses çalıp kartın başlığına süre, km, tempo ve kaloriyi yazar.
+  let silent = null, card = true;
+  function silence() {
+    const n = 8000 * 30, b = new DataView(new ArrayBuffer(44 + n)), w = (at, t) => [...t].forEach((c, i) => b.setUint8(at + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+    b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); w(36, 'data'); b.setUint32(40, n, true);
+    new Uint8Array(b.buffer, 44).fill(128);
+    const a = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' })));
+    a.loop = true;
+    return a;
+  }
+  function showCard() {
+    if (!('mediaSession' in navigator)) return;
+    if (!card || state !== 1) {
+      if (silent && !silent.paused) silent.pause();
+      navigator.mediaSession.metadata = null;
+      return;
+    }
+    silent ??= silence();
+    if (silent.paused) silent.play().catch(() => {});
+    for (const k of ['play', 'pause']) try { navigator.mediaSession.setActionHandler(k, () => silent.play().catch(() => {})); } catch (e) {}
+    drawCard();
+  }
+  function drawCard() {
+    if (!card || state !== 1 || !('mediaSession' in navigator)) return;
+    const s = seconds(), old = Date.now() - lastSeen > GAP, at = old ? Math.floor((banked + lastSeen - since) / 1000) : s; // konum gelmiyorsa son ölçüm
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: `${clock(s)}   ${km(meters)} km`,
+      artist: `${old ? 'Son ölçüm: ' : ''}Tempo ${pace(at, meters)} /km   ${kcal(at, meters)} kcal`,
+      album: 'BoyzFit', artwork: [{ src: './ikon-512.png', sizes: '512x512', type: 'image/png' }] });
+  }
+  setInterval(drawCard, 1000);
+  document.addEventListener('pointerup', () => { if (state === 1 && card && (!silent || silent.paused)) showCard(); });
   let watch = null;
   function listen() {
     if (!navigator.geolocation) { denied = true; return; }
@@ -82,6 +119,7 @@
     watch = navigator.geolocation.watchPosition(seen, e => { if (e.code === 1) denied = true; }, { enableHighAccuracy: true, maximumAge: 0 });
   }
   listen();
+  if (state === 1) awake(true);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { slept = true; keep(); return; }
     listen();
@@ -103,22 +141,23 @@
     get: k => localStorage.getItem(k) ?? 'null',
     put: (k, v) => localStorage.setItem(k, v),
     poll,
+    card(on) { card = on; showCard(); },
     mute(on) { muted = on; if (on) try { speechSynthesis.cancel(); } catch (e) {} },
     plan(run, walk, reps) { if (state === 0) plan = run > 0 && walk > 0 ? [run, walk, reps] : [0, 0, 0]; },
     toggle() {
       window.readySound?.();
-      if (state === 1) { banked += Date.now() - since; state = 2; awake(false); keep(); return 'ok'; }
+      if (state === 1) { banked += Date.now() - since; state = 2; awake(false); keep(); showCard(); return 'ok'; }
       if (denied) { listen(); return 'izin'; }
       if (state === 0) say(' '); // iPhone konuşmaya ilk kez dokunuşla izin verir
       segments.push([]); last = null; since = lastSeen = Date.now(); state = 1;
-      awake(true); keep();
+      awake(true); keep(); showCard();
       return 'ok';
     },
     finish(seg, pt) {
       if (state === 1) { banked += Date.now() - since; state = 2; }
       const r = poll(seg, pt);
       state = meters = banked = 0; segments = []; laps = []; plan = [0, 0, 0]; cue = -1; last = null;
-      awake(false); keep();
+      awake(false); keep(); showCard();
       return r;
     },
     savePng() { return false; },
