@@ -3,3 +3,4 @@ ios/sim/
 ios/Payload/
 ios/*.xcodeproj/
 ios/BoyzFit/Info.plist
+ios/Widget/Info.plist

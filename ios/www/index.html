@@ -387,7 +387,7 @@ function sync(){const k=Math.floor(live.m/1000);take(JSON.parse(N.poll(...cursor
   if(n>k&&live.state)lapDone(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);update()}
 window.goBack=()=>{if(sel||screen!=='run'){go(sel?'hist':'run');return true}return false};
 const ACT={
-  go(){if(N){if(!live.state)N.plan?.(...(planNow()||[0,0,0]));const r=N.toggle();if(r!=='ok'){toast('Kesin konum izni ver, sonra tekrar bas');return}sync();play(live.state===1?'start':'pause');return}
+  go(){if(N){if(!live.state){N.plan?.(...(planNow()||[0,0,0]));N.who?.(Math.round(burn(1,0).bmr))}const r=N.toggle();if(r!=='ok'){toast('Kesin konum izni ver, sonra tekrar bas');return}sync();play(live.state===1?'start':'pause');return}
     readySound();play(live.state===1?'pause':'start');if(live.state===1)live.state=2;else{if(!live.state){live.plan=planNow();cue=-1}live.segs.push([live.pos]);live.state=1}update()},
   end(){if(N)take(JSON.parse(N.finish(...cursor())));const ok=live.sec>=900,rank=()=>lvl(load('bf_runs',[]).reduce((t,x)=>t+x.m,0)),was=rank(),old=records(load('bf_runs',[])),days=()=>weekDays(load('bf_runs',[])).size,had=days();play(ok?'save':'tap');
     if(ok)save('bf_runs',[...load('bf_runs',[]),{date:Date.now(),sec:live.sec,m:live.m,kcal:kcal(live.sec,live.m),route:live.segs,km:live.km,plan:live.plan}]);

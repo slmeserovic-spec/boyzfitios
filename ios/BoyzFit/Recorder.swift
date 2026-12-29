@@ -14,6 +14,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         var segments: [[[Double]]]
         var laps: [Double]?
         var plan: [Int]?
+        var bmr: Int?
     }
 
     private let gps = CLLocationManager()
@@ -21,6 +22,8 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
     private var ding: AVAudioPlayer?
     private var lowDing: AVAudioPlayer? // yürüyüşe geçerken, bir oktav pes
     private var muted = false
+    private var bmr = 0 // günlük temel enerji, kaloriyi arayüzle aynı hesaplamak için
+    private var shownAt = Date.distantPast
     private var state = State.ready
     private var meters = 0.0
     private var banked = 0.0
@@ -55,6 +58,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
             segments = s.segments
             laps = s.laps ?? []
             if let p = s.plan, p.count == 3 { plan = p }
+            bmr = s.bmr ?? 0
             cue = phase()
         }
     }
@@ -69,6 +73,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
     // MARK: Uygulama öne gelince / arkaya gidince
 
     func foreground() {
+        showOnLockScreen()
         if gps.authorizationStatus == .notDetermined {
             gps.requestWhenInUseAuthorization()
         } else {
@@ -97,6 +102,8 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         return String(decoding: d, as: UTF8.self)
     }
 
+    func who(_ bmr: Int) { self.bmr = bmr }
+
     func setPlan(_ run: Int, _ walk: Int, _ reps: Int) {
         if state == .ready { plan = run > 0 && walk > 0 ? [run, walk, reps] : [0, 0, 0] }
     }
@@ -119,6 +126,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         gps.startUpdatingLocation()
         startTicker()
         keep()
+        showOnLockScreen()
         return "ok"
     }
 
@@ -134,6 +142,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         cue = -1
         last = nil
         keep()
+        showOnLockScreen()
         return result
     }
 
@@ -144,6 +153,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         ticker = nil
         gps.allowsBackgroundLocationUpdates = false
         keep()
+        showOnLockScreen()
     }
 
     private func keep() {
@@ -152,9 +162,35 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
             Store.remove("bf_live")
             return
         }
-        if let d = try? JSONEncoder().encode(Saved(meters: meters, seconds: elapsed, segments: segments, laps: laps, plan: plan)) {
+        if let d = try? JSONEncoder().encode(Saved(meters: meters, seconds: elapsed, segments: segments, laps: laps, plan: plan, bmr: bmr)) {
             Store.write("bf_live", d)
         }
+    }
+
+    // MARK: Kilit ekranı
+
+    private func showOnLockScreen() {
+        guard #available(iOS 16.2, *) else { return }
+        shownAt = Date()
+        guard state != .ready else {
+            LockScreen.end()
+            return
+        }
+        let s = Int(elapsed)
+        let pace = meters > 20 ? Int(Double(s) / (meters / 1000)) : -1
+        LockScreen.show(RunAttributes.ContentState(
+            start: Date().addingTimeInterval(-elapsed), running: state == .running, seconds: s,
+            km: String(format: "%.2f", meters / 1000).replacingOccurrences(of: ".", with: ","),
+            pace: pace < 0 ? "–:––" : String(format: "%d:%02d", pace / 60, pace % 60), kcal: kcal(s)))
+    }
+
+    /// Arayüzdeki burn() ile aynı: 6-8 km/sa arasında yürüyüşten koşuya yumuşak geçiş
+    private func kcal(_ s: Int) -> Int {
+        guard s > 0 else { return 0 }
+        let v = meters / (Double(s) / 60)
+        let t = min(1, max(0, (v * 0.06 - 6) / 2))
+        let met = 1 + v / (35 / (1 + t))
+        return Int(Double(bmr) / 24 * met * Double(s) / 3600)
     }
 
     // MARK: Aralıklı koşu
@@ -237,6 +273,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
             announce("\(n) kilometre. Tempo \(pace / 60) dakika \(pace % 60) saniye.")
         }
         if Date().timeIntervalSince(savedAt) > 10 { keep() }
+        if Date().timeIntervalSince(shownAt) > 3 { showOnLockScreen() }
     }
 
     // MARK: Kilometre sesi ve anons

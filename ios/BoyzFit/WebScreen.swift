@@ -16,6 +16,7 @@ final class WebScreen: UIViewController, WKUIDelegate, WKNavigationDelegate {
         get: k => call('get', k) || 'null',
         put: (k, v) => { call('put', k, v); },
         poll: (s, p) => call('poll', s, p),
+        who: b => { call('who', b); },
         mute: on => { call('mute', on ? 1 : 0); },
         plan: (r, w, n) => { call('plan', r, w, n); },
         toggle: () => call('toggle'),
@@ -101,6 +102,9 @@ final class WebScreen: UIViewController, WKUIDelegate, WKNavigationDelegate {
             completionHandler("ok")
         case "poll":
             completionHandler(recorder.poll(int(1), int(2)))
+        case "who":
+            recorder.who(int(1))
+            completionHandler("ok")
         case "mute":
             recorder.mute(int(1) == 1)
             completionHandler("ok")

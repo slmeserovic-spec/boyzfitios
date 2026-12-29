@@ -10,11 +10,13 @@ targets:
       - path: BoyzFit
       - path: www
         type: folder
+    dependencies:
+      - target: BoyzFitWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kisisel.boyzfit
         PRODUCT_MODULE_NAME: BoyzFit
-        MARKETING_VERSION: "2.2"
+        MARKETING_VERSION: "2.3"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
@@ -27,6 +29,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: tr
         LSRequiresIPhoneOS: true
+        NSSupportsLiveActivities: true
         UIBackgroundModes: [location, audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UILaunchScreen:
@@ -40,3 +43,25 @@ targets:
             UIWindowSceneSessionRoleApplication:
               - UISceneConfigurationName: Default
                 UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+  BoyzFitWidget: # kilit ekranı kartı
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources:
+      - path: Widget
+      - path: BoyzFit/RunActivity.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kisisel.boyzfit.widget
+        MARKETING_VERSION: "2.3"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: BoyzFit
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
