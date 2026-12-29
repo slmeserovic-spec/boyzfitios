@@ -1,0 +1,24 @@
+# Codemagic'te iPhone uygulamasını derler. İmzasızdır, Sideloadly kurarken imzalar.
+workflows:
+  iphone:
+    name: BoyzFit iPhone
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Projeyi oluştur
+        script: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: IPA derle
+        script: |
+          set -e
+          cd ios
+          xcodebuild -project BoyzFit.xcodeproj -scheme BoyzFit -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/BoyzFit.app Payload/
+          test -f Payload/BoyzFit.app/www/index.html
+          test -d Payload/BoyzFit.app/PlugIns/BoyzFitWidget.appex
+          zip -qry BoyzFit.ipa Payload
+    artifacts:
+      - ios/BoyzFit.ipa

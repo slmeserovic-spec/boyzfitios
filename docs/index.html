@@ -332,7 +332,7 @@ const profView=()=>`<h1>Profil</h1><div class="scroll pro"><section id="boga"></
   ${DIAL.slice(1).map(dial).join('')}
   <label class="sw"><span>Uygulama sesleri<small>Dokunma, kilometre ve koş, yürü sesleri</small></span><input type="checkbox" role="switch" data-all ${prefs.sus?'':'checked'}></label>
   <label class="sw" id="tapSw" ${prefs.sus?'hidden':''}>Dokunma sesleri<input type="checkbox" role="switch" data-snd ${prefs.ses===false?'':'checked'}></label>
-  ${N?.card?`<label class="sw"><span>Kilit ekranında göster<small>Süre, km, tempo, kalori. Koşarken çalan müziği durdurabilir</small></span><input type="checkbox" role="switch" data-card ${prefs.kart===false?'':'checked'}></label>`:''}
+  ${N?.card?`<label class="sw"><span>Kilit ekranında göster<small>Süre, km, tempo, kalori. Açıkken Spotify gibi uygulamalardaki müzik durur</small></span><input type="checkbox" role="switch" data-card ${prefs.kart===true?'checked':''}></label>`:''}
   <section class="check" id="check">${checkCard()}</section>
   <details class="how"><summary>Nasıl hesaplıyoruz?<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p id="c0"></p><ol>
   <li><b>Dinlenirken yaktığın.</b> Cinsiyet, kilo, boy ve yaşından günlük temel enerjin bulunur.<span class="calc" id="c1"></span></li>
@@ -441,7 +441,7 @@ $('#phone').addEventListener('input',e=>{const d=e.target.closest('.dial');if(d&
   if('all' in e.target.dataset){prefs.sus=!e.target.checked;save('bf_prefs',prefs);N?.mute?.(prefs.sus);$('#tapSw').hidden=prefs.sus;play('tap')}
   if('snd' in e.target.dataset){prefs.ses=e.target.checked;save('bf_prefs',prefs);play('tap')}});
 $('#demo').onchange=()=>{if(screen==='hist')go('hist');if(screen==='prof')profUpdate()};
-if(N){N.mute?.(!!prefs.sus);N.card?.(prefs.kart!==false);take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;sync();if($('#check'))$('#check').innerHTML=checkCard()})}
+if(N){N.mute?.(!!prefs.sus);N.card?.(prefs.kart===true);take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;sync();if($('#check'))$('#check').innerHTML=checkCard()})}
 else setInterval(()=>{if(live.state!==1)return;const k=Math.floor(live.m/1000);for(let i=$('#fast').checked?60:1;i--;)step(live);
   const n=Math.floor(live.m/1000);if(n>k)lapDone(),chime(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);
   if(live.plan){const c=phase(live.plan,live.sec);if(c!==cue){cue=c;chime(c%2&&c!==2*live.plan[2]-1);toast(c===2*live.plan[2]-1?'Aralıklar bitti':c%2?'Yürü':'Koş')}}update()},1000);

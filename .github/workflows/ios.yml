@@ -1,7 +1,5 @@
 name: iPhone uygulamasi
 on:
-  push:
-    paths: ['ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 concurrency: { group: ios, cancel-in-progress: true } # yalniz en yeni surum derlensin
 permissions:

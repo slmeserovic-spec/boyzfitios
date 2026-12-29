@@ -217,20 +217,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         let now = phase()
         guard state == .running, now != cue else { return }
         cue = now
-        if now == 2 * plan[2] - 1 {
-            announce("Aralıklar bitti. Eline sağlık.")
-        } else if now % 2 == 1 {
-            announce("Yürü. \(spoken(plan[1])).", low: true)
-        } else {
-            announce("Koş. \(spoken(plan[0])).")
-        }
-    }
-
-    private func spoken(_ s: Int) -> String {
-        var parts: [String] = []
-        if s >= 60 { parts.append("\(s / 60) dakika") }
-        if s % 60 > 0 { parts.append("\(s % 60) saniye") }
-        return parts.joined(separator: " ")
+        announce(nil, low: now % 2 == 1 && now != 2 * plan[2] - 1)
     }
 
     // MARK: GPS
@@ -284,7 +271,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         if on { voice.stopSpeaking(at: .immediate) }
     }
 
-    private func announce(_ text: String, low: Bool = false) {
+    private func announce(_ text: String?, low: Bool = false) {
         guard !muted else { return }
         let audio = AVAudioSession.sharedInstance()
         // Müzik kapanmaz, anons süresince kısılır
@@ -293,6 +280,11 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         let sound = low ? lowDing : ding
         sound?.currentTime = 0
         sound?.play()
+        guard let text else { // yalnızca ses; bitince müzik yeniden yükselsin
+            speaking += 1
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.spoke() }
+            return
+        }
         let u = AVSpeechUtterance(string: text)
         u.voice = AVSpeechSynthesisVoice(language: "tr-TR")
         u.preUtteranceDelay = 0.7

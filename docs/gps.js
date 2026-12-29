@@ -80,7 +80,10 @@
   }
   // Kilit ekranı: iPhone web sayfasına canlı bildirim vermez, ama ses çalan sayfanın kartını gösterir.
   // Sessiz bir ses çalıp kartın başlığına süre, km, tempo ve kaloriyi yazar.
-  let silent = null, card = true;
+  // Bu ses başka uygulamadaki müziği keser; o yüzden ancak kullanıcı açarsa çalar.
+  let silent = null, card = false, yielded = false; // yielded: kullanıcı şarkı açtı, bu koşuda geri alma
+  const mix = on => { try { navigator.audioSession.type = on ? 'ambient' : 'playback'; } catch (e) {} };
+  mix(true);
   function silence() {
     const n = 8000 * 30, b = new DataView(new ArrayBuffer(44 + n)), w = (at, t) => [...t].forEach((c, i) => b.setUint8(at + i, c.charCodeAt(0)));
     w(0, 'RIFF'); b.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
@@ -88,22 +91,25 @@
     new Uint8Array(b.buffer, 44).fill(128);
     const a = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' })));
     a.loop = true;
+    a.addEventListener('pause', () => { if (card && state === 1) { yielded = true; mix(true); navigator.mediaSession.metadata = null; } });
     return a;
   }
   function showCard() {
     if (!('mediaSession' in navigator)) return;
-    if (!card || state !== 1) {
+    if (!card || state !== 1 || yielded) {
+      mix(true);
       if (silent && !silent.paused) silent.pause();
       navigator.mediaSession.metadata = null;
       return;
     }
+    mix(false);
     silent ??= silence();
     if (silent.paused) silent.play().catch(() => {});
     for (const k of ['play', 'pause']) try { navigator.mediaSession.setActionHandler(k, () => silent.play().catch(() => {})); } catch (e) {}
     drawCard();
   }
   function drawCard() {
-    if (!card || state !== 1 || !('mediaSession' in navigator)) return;
+    if (!card || yielded || state !== 1 || !('mediaSession' in navigator)) return;
     const s = seconds(), old = Date.now() - lastSeen > GAP, at = old ? Math.floor((banked + lastSeen - since) / 1000) : s; // konum gelmiyorsa son ölçüm
     navigator.mediaSession.metadata = new MediaMetadata({
       title: `${clock(s)}   ${km(meters)} km`,
@@ -111,7 +117,7 @@
       album: 'BoyzFit', artwork: [{ src: './ikon-512.png', sizes: '512x512', type: 'image/png' }] });
   }
   setInterval(drawCard, 1000);
-  document.addEventListener('pointerup', () => { if (state === 1 && card && (!silent || silent.paused)) showCard(); });
+  document.addEventListener('pointerup', () => { if (state === 1 && card && !yielded && (!silent || silent.paused)) showCard(); });
   let watch = null;
   function listen() {
     if (!navigator.geolocation) { denied = true; return; }
@@ -141,7 +147,7 @@
     get: k => localStorage.getItem(k) ?? 'null',
     put: (k, v) => localStorage.setItem(k, v),
     poll,
-    card(on) { card = on; showCard(); },
+    card(on) { card = on; yielded = false; showCard(); },
     mute(on) { muted = on; if (on) try { speechSynthesis.cancel(); } catch (e) {} },
     plan(run, walk, reps) { if (state === 0) plan = run > 0 && walk > 0 ? [run, walk, reps] : [0, 0, 0]; },
     toggle() {
@@ -156,7 +162,7 @@
     finish(seg, pt) {
       if (state === 1) { banked += Date.now() - since; state = 2; }
       const r = poll(seg, pt);
-      state = meters = banked = 0; segments = []; laps = []; plan = [0, 0, 0]; cue = -1; last = null;
+      yielded = false; state = meters = banked = 0; segments = []; laps = []; plan = [0, 0, 0]; cue = -1; last = null;
       awake(false); keep(); showCard();
       return r;
     },

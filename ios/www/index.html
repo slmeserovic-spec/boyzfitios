@@ -39,7 +39,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #6aa5ff;outline-offse
 .num{font-family:var(--num);font-weight:600;font-variant-numeric:tabular-nums;line-height:1}
 .lab{font-size:14px;color:var(--mute)}
 .map{flex:1;min-height:0;background:#1d2022;z-index:0}
-.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.18) brightness(.9) contrast(.9)}
+.css-dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.18) brightness(.9) contrast(.9)}
+#phone .here{position:absolute;right:14px;bottom:52px;z-index:900;width:48px;height:48px;border-radius:24px;background:#15181b;color:#fff;display:grid;place-items:center;box-shadow:0 2px 10px #0008}#phone .here[hidden]{display:none}
 .leaflet-container .leaflet-control-attribution{font-size:9px;background:#15181bcc;color:#c4cbd0}
 .leaflet-control-attribution a{color:inherit}
 .live .leaflet-bottom{bottom:22px}
@@ -200,6 +201,13 @@ let live=fresh(),screen='run',sel=null,share=false,lastKey='',map=null,line=null
 const NAV=[['run','Koşu','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'],['hist','Koşularım','<path d="M5 6h14M5 12h14M5 18h9"/>'],['prof','Profil','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>']];
 const OVAL='M150 11H234A64 64 0 0 1 234 139H76A64 64 0 0 1 76 11Z';
 const stat=(v,l,id='')=>`<div><div class="num" id="${id}">${v}</div><div class="lab">${l}</div></div>`;
+// Koyu renk her parçaya bir kez işlenir; canlı filtre yakınlaştırırken telefonu yoruyordu
+const DARK='invert(1) hue-rotate(180deg) saturate(.18) brightness(.9) contrast(.9)',canFilter='filter' in CanvasRenderingContext2D.prototype;
+const Tiles=L.GridLayer.extend({createTile(c,done){const t=document.createElement('canvas'),i=new Image();t.width=t.height=256;i.crossOrigin='anonymous';
+  i.onload=()=>{const x=t.getContext('2d');if(canFilter)x.filter=DARK;x.drawImage(i,0,0,256,256);done(null,t)};i.onerror=()=>done(Error('harita'),t);
+  i.src=`https://tile.openstreetmap.org/${c.z}/${c.x}/${c.y}.png`;return t}});
+let follow=true,zooming=false;
+const setFollow=on=>{follow=on;map.options.touchZoom=on?'center':true;const b=$('.here');if(b)b.hidden=on};
 const runView=()=>`<div class="logo"><svg viewBox="-262 -78 524 182" role="img" aria-label="BoyzFit"><path d="${WORD}" fill="#f6f4f1" fill-rule="evenodd"/></svg></div><div class="map live"></div><div class="sheet">
   <div class="track"><svg viewBox="0 0 310 150" aria-hidden="true"><path d="${OVAL}" fill="none" stroke="#2b3136" stroke-width="16"/><path id="lap" d="${OVAL}" pathLength="100" fill="none" stroke="var(--accent)" stroke-width="16" stroke-dasharray="0 101"/><path d="M150 3V19" stroke="#f1f3f4" stroke-width="3"/></svg>
   <div class="in"><div><span class="num" id="km"></span><small>km</small></div><div class="lab" id="lapText"></div></div></div>
@@ -308,15 +316,16 @@ const n1=(x,d=0)=>x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFract
 const sgn=(d,l)=>`<button data-d="${d}" aria-label="${l}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14${d>0?'M12 5v14':''}"/></svg></button>`;
 const dial=([k,l,u,a,b,st=1])=>`<div class="dial" data-k="${k}"><div class="r"><span>${l}</span><span><span class="num"></span><small>${u}</small></span></div><div class="c">${sgn(-1,l+' azalt')}<input type="range" min="${a}" max="${b}" step="${st}" aria-label="${l}">${sgn(1,l+' artır')}</div></div>`;
 // Android: kaydın ekran kapalıyken sürmesi için gerekenler
-const CHECK=[['konum','Kesin konum izni'],['bildirim','Bildirim izni, kilit ekranı için'],['pil','Pil kısıtlaması kaldırılmış'],['tasarruf','Pil tasarrufu modu kapalı']];
+const CHECK=[['konum','Kesin konum izni'],['herzaman','Konum izni: Her zaman'],['bildirim','Bildirim izni, kilit ekranı için'],['pil','Pil kısıtlaması kaldırılmış'],['tasarruf','Pil tasarrufu modu kapalı']];
 function checkCard(){if(!N?.check)return'';const c=JSON.parse(N.check()),bad=CHECK.filter(([k])=>!c[k]).length;
   return `<h2>Arka planda çalışma</h2><p class="lab">${bad?`${bad} ayar eksik, ekran kapanınca kayıt durabilir`:'Ayarların hepsi tamam'}</p>${CHECK.map(([k,l])=>`<div><span>${l}</span>${c[k]?'<b>Tamam</b>':`<button data-fix="${k}">Düzelt</button>`}</div>`).join('')}
-  <p class="lab">Telefon: ${esc(c.telefon)}${c.kapanma?'<br>Son kapanma: '+esc(c.kapanma):''}${c.hata?'<br>Son hata: '+esc(c.hata):''}${c.olcum?'<br>Son koşu: '+esc(c.olcum):''}</p>`}
+  <p class="lab">Telefon: ${esc(c.telefon)}${c.kapanma?'<br>Son kapanma: '+esc(c.kapanma):''}${c.hata?'<br>Son hata: '+esc(c.hata):''}${c.olcum?'<br>Son koşu: '+esc(c.olcum):''}</p><div><span>Sorun raporu</span><button data-fix="rapor">Raporu kopyala</button></div>`}
 const esc=s=>String(s).replace(/[&<>"]/g,x=>'&#'+x.charCodeAt(0)+';');
 const profView=()=>`<h1>Profil</h1><div class="scroll pro"><section id="boga"></section>${dial(DIAL[0])}${recCard()}<div class="avg"><div class="lab">Koşu başına ortalama</div><span class="num" id="avg"></span><small>kcal</small><div class="lab" id="avgN"></div></div><div class="sex" role="group" aria-label="Cinsiyet">Cinsiyet<div>${Object.entries(CINS).map(([k,[l]])=>`<button data-c="${k}">${l}</button>`).join('')}</div></div>
   ${DIAL.slice(1).map(dial).join('')}
-  <label class="sw"><span>Uygulama sesleri<small>Dokunma, kilometre ve koş, yürü anonsları</small></span><input type="checkbox" role="switch" data-all ${prefs.sus?'':'checked'}></label>
+  <label class="sw"><span>Uygulama sesleri<small>Dokunma, kilometre ve koş, yürü sesleri</small></span><input type="checkbox" role="switch" data-all ${prefs.sus?'':'checked'}></label>
   <label class="sw" id="tapSw" ${prefs.sus?'hidden':''}>Dokunma sesleri<input type="checkbox" role="switch" data-snd ${prefs.ses===false?'':'checked'}></label>
+  ${N?.card?`<label class="sw"><span>Kilit ekranında göster<small>Süre, km, tempo, kalori. Açıkken Spotify gibi uygulamalardaki müzik durur</small></span><input type="checkbox" role="switch" data-card ${prefs.kart===true?'checked':''}></label>`:''}
   <section class="check" id="check">${checkCard()}</section>
   <details class="how"><summary>Nasıl hesaplıyoruz?<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p id="c0"></p><ol>
   <li><b>Dinlenirken yaktığın.</b> Cinsiyet, kilo, boy ve yaşından günlük temel enerjin bulunur.<span class="calc" id="c1"></span></li>
@@ -349,10 +358,14 @@ function render(){
   if($('#png'))drawShare($('#png'),sel);
   const box=$('.map');if(!box)return;
   map=L.map(box,{zoomControl:false}).setView(live.pos,16);map.attributionControl.setPrefix(false);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  zooming=false;box.classList.toggle('css-dark',!canFilter);
+  new Tiles({maxZoom:19,keepBuffer:3,attribution:'© OpenStreetMap'}).addTo(map);
+  map.on('zoomstart',()=>{zooming=true}).on('zoomend',()=>{zooming=false});
   line=L.polyline(sel?sel.route:live.segs,{color:'#e8575b',weight:5}).addTo(map);
   if(sel&&sel.route.flat().length)map.fitBounds(line.getBounds(),{padding:[24,24],animate:false});
-  else{me=L.circleMarker(live.pos,{radius:8,color:'#fff',weight:3,fillColor:'#df4a4e',fillOpacity:1}).addTo(map);update()}}
+  else{box.insertAdjacentHTML('beforeend','<button class="here" aria-label="Konumuma dön" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>');
+    const b=$('.here');L.DomEvent.disableClickPropagation(b);b.onclick=()=>{setFollow(true);map.setView(live.pos,Math.max(map.getZoom(),16))};setFollow(true);map.on('dragstart',()=>setFollow(false));
+    me=L.circleMarker(live.pos,{radius:8,color:'#fff',weight:3,fillColor:'#df4a4e',fillOpacity:1}).addTo(map);update()}}
 function update(){if(screen!=='run')return;
   const lap=live.m%1000,p=$('#lap');
   p.style.transition=lap<lastLap?'none':'';lastLap=lap;
@@ -363,7 +376,8 @@ function update(){if(screen!=='run')return;
   $('#acts').className='acts'+(live.state?' on':'');
   $('#goText').textContent=['Başlat','Durdur','Devam'][live.state];
   $('#goIcon').setAttribute('d',live.state===1?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4l14 8-14 8z');
-  line.setLatLngs(live.segs);me.setLatLng(live.pos);if(N)me.setStyle({opacity:live.fix?1:0,fillOpacity:live.fix?1:0});map.panTo(live.pos,{animate:false})}
+  if(zooming)return; // parmaklar haritadayken dokunma
+  line.setLatLngs(live.segs);me.setLatLng(live.pos);if(N)me.setStyle({opacity:live.fix?1:0,fillOpacity:live.fix?1:0});if(follow)map.panTo(live.pos,{animate:false})}
 function lapDone(){const t=$('.track');if(!t)return;t.classList.remove('done');void t.offsetWidth;t.classList.add('done');setTimeout(()=>t.classList.remove('done'),700)}
 let tt;function toast(s){const t=$('#toast');t.textContent=s;t.className=screen==='run'||share?'':'low';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)}
 const go=n=>{screen=n;sel=peek=up=news=null;share=false;render()};
@@ -416,10 +430,11 @@ $('#phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(d.n)play('tab');else if(!['go','end','del'].includes(d.a))play('tap');
   if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d*(PLAN.find(x=>x[0]===k)?.[5]||1))}else if(d.l){peek=+d.l;$('#boga').innerHTML=bullCard()}else if(d.n)go(d.n);else if(d.fix)N.fix(d.fix);else if(d.p){prefs.aralik=d.p==='1';save('bf_prefs',prefs);planUpdate()}else if(d.t){const r=runs().find(x=>x.date===+d.t);go('hist');sel=r;render()}else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
 $('#phone').addEventListener('input',e=>{const d=e.target.closest('.dial');if(d&&prefs[d.dataset.k]!==+e.target.value){setPref(d.dataset.k,+e.target.value);tick()}
+  if('card' in e.target.dataset){prefs.kart=e.target.checked;save('bf_prefs',prefs);N.card(prefs.kart);play('tap')}
   if('all' in e.target.dataset){prefs.sus=!e.target.checked;save('bf_prefs',prefs);N?.mute?.(prefs.sus);$('#tapSw').hidden=prefs.sus;play('tap')}
   if('snd' in e.target.dataset){prefs.ses=e.target.checked;save('bf_prefs',prefs);play('tap')}});
 $('#demo').onchange=()=>{if(screen==='hist')go('hist');if(screen==='prof')profUpdate()};
-if(N){N.mute?.(!!prefs.sus);take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;sync();if($('#check'))$('#check').innerHTML=checkCard()})}
+if(N){N.mute?.(!!prefs.sus);N.card?.(prefs.kart===true);take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;sync();if($('#check'))$('#check').innerHTML=checkCard()})}
 else setInterval(()=>{if(live.state!==1)return;const k=Math.floor(live.m/1000);for(let i=$('#fast').checked?60:1;i--;)step(live);
   const n=Math.floor(live.m/1000);if(n>k)lapDone(),chime(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);
   if(live.plan){const c=phase(live.plan,live.sec);if(c!==cue){cue=c;chime(c%2&&c!==2*live.plan[2]-1);toast(c===2*live.plan[2]-1?'Aralıklar bitti':c%2?'Yürü':'Koş')}}update()},1000);
