@@ -143,7 +143,7 @@ h1{font-size:25px;font-weight:600;padding:22px 20px 12px}
 .check:not(:empty){padding:18px 0 14px;border-bottom:1px solid var(--line)}.check h2{font-size:17px;font-weight:600;margin:0 0 4px}.check p{line-height:1.5;margin:0 0 6px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 .check div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;font-size:16px}.check b{font-weight:500;color:var(--mute)}#phone .check button{min-height:44px;padding:0 18px;border-radius:22px;background:var(--accent);color:#fff;font-weight:600}
 #saver{position:absolute;inset:0;z-index:2000;background:#000;color:#b9b9b9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center}#saver[hidden]{display:none}
-#saver .num{line-height:1}#saver #sKm{font-size:96px}#saver #sTime{font-size:52px}#saver p{margin:0;font-size:20px;color:#8f8f8f}#saver small{font-size:15px;color:#777}
+#saver .num{line-height:1}#saver #sKm{font-size:min(84px,21vw);white-space:nowrap}#saver #sTime{font-size:52px}#saver p{margin:0;font-size:20px;color:#8f8f8f}#saver{touch-action:none;-webkit-user-select:none;user-select:none}#phone #saver button{position:absolute;left:50%;bottom:max(40px,calc(env(safe-area-inset-bottom) + 24px));transform:translateX(-50%);height:64px;padding:0 32px;border-radius:32px;border:2px solid #5a5a5a;background:#000;color:#c4c4c4;font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px;white-space:nowrap}
 #phone.saving #view,#phone.saving nav,#phone.saving #toast{visibility:hidden}#phone.saving *{animation:none!important;transition:none!important}
 .herd{display:flex;gap:6px;margin:14px 0 18px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 #phone .herd button{flex:1;min-width:0;height:52px;border-radius:10px;background:#1f2428;overflow:hidden;display:flex;align-items:flex-end}
@@ -169,7 +169,7 @@ h1{font-size:25px;font-weight:600;padding:22px 20px 12px}
   <label><input type="checkbox" id="fast" checked> Hızlı simülasyon (1 sn = 1 dk)</label>
   <label><input type="checkbox" id="demo" checked> Örnek koşuları göster</label>
 </div>
-<div id="phone"><div id="view" class="screen"></div><nav id="nav"></nav><div id="toast" role="status" hidden></div><div id="saver" hidden><div class="num" id="sKm"></div><div class="num" id="sTime"></div><p id="sMore"></p><p id="sMode"></p><small>Açmak için dokun</small></div></div>
+<div id="phone"><div id="view" class="screen"></div><nav id="nav"></nav><div id="toast" role="status" hidden></div><div id="saver" hidden><div class="num" id="sKm"></div><div class="num" id="sTime"></div><p id="sMore"></p><p id="sMode"></p><button id="unlock"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 6.8-1.2"/></svg>Kilidi aç</button></div></div>
 <script>
 const $=s=>document.querySelector(s);
 // logo/make-logo.js çıktısı
@@ -329,7 +329,7 @@ const profView=()=>`<h1>Profil</h1><div class="scroll pro"><section id="boga"></
   <label class="sw"><span>Uygulama sesleri<small>Dokunma, kilometre ve koş, yürü sesleri</small></span><input type="checkbox" role="switch" data-all ${prefs.sus?'':'checked'}></label>
   <label class="sw" id="tapSw" ${prefs.sus?'hidden':''}>Dokunma sesleri<input type="checkbox" role="switch" data-snd ${prefs.ses===false?'':'checked'}></label>
   ${N?.card?`<label class="sw"><span>Kilit ekranında göster<small>Süre, km, tempo, kalori. Açıkken Spotify gibi uygulamalardaki müzik durur</small></span><input type="checkbox" role="switch" data-card ${prefs.kart===true?'checked':''}></label>`:''}
-  <label class="sw"><span>Pil tasarrufu ekranı<small>Koşarken 20 saniye dokunmazsan harita kapanır, siyah ekranda sayılar kalır</small></span><input type="checkbox" role="switch" data-pil ${prefs.pil===false?'':'checked'}></label>
+  <label class="sw"><span>Pil tasarrufu ekranı<small>Koşarken 20 saniye dokunmazsan harita kapanır, dokunmaya kilitli siyah ekranda sayılar kalır</small></span><input type="checkbox" role="switch" data-pil ${prefs.pil===false?'':'checked'}></label>
   <section class="check" id="check">${checkCard()}</section>
   <details class="how"><summary>Nasıl hesaplıyoruz?<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p id="c0"></p><ol>
   <li><b>Dinlenirken yaktığın.</b> Cinsiyet, kilo, boy ve yaşından günlük temel enerjin bulunur.<span class="calc" id="c1"></span></li>
@@ -377,7 +377,8 @@ const put=(q,t)=>{const e=$(q);if(e.textContent!==t)e.textContent=t};
 function saverDraw(){put('#sKm',km(live.m)+' km');put('#sTime',clock(live.sec));put('#sMore',`Tempo ${pace(live.sec,live.m)} /km, ${kcal(live.sec,live.m)} kcal`);put('#sMode',live.plan?modeText():'');
   const m=Math.floor(live.sec/60)%4;$('#saver').style.paddingTop=m*14+'px'} // yazı ekranda iz bırakmasın
 for(const ev of ['pointerdown','input'])document.addEventListener(ev,()=>{touched=Date.now()},{passive:true,capture:true});
-$('#saver').addEventListener('click',e=>{e.stopPropagation();saver(false)});
+// Kilitli: yalnızca tuş açar, başka yere dokunmak bir şey yapmaz
+$('#saver').addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('#unlock'))saver(false)});
 function update(){if(screen!=='run')return;
   saver(live.state===1&&prefs.pil!==false&&(saving||Date.now()-touched>IDLE));
   if(saving){saverDraw();return}
