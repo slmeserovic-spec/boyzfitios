@@ -142,10 +142,37 @@
     const n = segments.slice(seg).map((s, i) => i ? s : s.slice(pt));
     return JSON.stringify({ st: state, sec: seconds(), m: meters, si: seg, n, k: laps, p: plan, ...(here ? { here } : {}) });
   }
+  // iPhone tarayıcı deposunu silebilir ya da son yazılanı kaçırabilir: her kaydın bir eşi IndexedDB'de durur
+  const KEEP = ['bf_prefs', 'bf_runs'];
+  const db = new Promise((ok, no) => {
+    const q = indexedDB.open('boyzfit', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('kayit');
+    q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+  });
+  db.catch(() => {});
+  const spare = (k, v, at) => db.then(d => { d.transaction('kayit', 'readwrite').objectStore('kayit').put({ v, at }, k); }).catch(() => {});
+  function put(k, v) {
+    const at = Date.now();
+    spare(k, v, at);
+    try { localStorage.setItem(k, v); localStorage.setItem(k + '_at', at); return true; } catch (e) { return false; }
+  }
+  // Açılışta: yedek daha yeniyse onu geri koy, yedek yoksa oluştur
+  db.then(d => Promise.all(KEEP.map(k => new Promise(ok => {
+    const q = d.transaction('kayit').objectStore('kayit').get(k);
+    q.onerror = () => ok(false);
+    q.onsuccess = () => {
+      const here = localStorage.getItem(k), at = +localStorage.getItem(k + '_at') || 0, b = q.result;
+      if (b && (here === null || b.at > at)) { try { localStorage.setItem(k, b.v); localStorage.setItem(k + '_at', b.at); ok(b.v !== here); } catch (e) { ok(false); } return; }
+      if (here !== null && (!b || b.at < at)) spare(k, here, at || 1);
+      ok(false);
+    };
+  })))).then(r => { if (r.includes(true)) { keep(); location.reload(); } }).catch(() => {});
+  navigator.storage?.persist?.().catch(() => {});
+
   window.BoyzNative = {
     web: true,
     get: k => localStorage.getItem(k) ?? 'null',
-    put: (k, v) => localStorage.setItem(k, v),
+    put,
     poll,
     card(on) { card = on; yielded = false; showCard(); },
     mute(on) { muted = on; if (on) try { speechSynthesis.cancel(); } catch (e) {} },
