@@ -2,7 +2,7 @@
 // Arayüzle konuştuğu işlevler MainActivity.kt içindeki Bridge ile aynı.
 (() => {
   const KEY = 'bf_live', GAP = 20000;
-  let state = 0, meters = 0, banked = 0, since = 0, segments = [], last = null, here = null, denied = false, lastSeen = 0, lock = null, savedAt = 0, slept = document.hidden, laps = [], lastAt = 0, plan = [0, 0, 0], cue = -1;
+  let state = 0, meters = 0, banked = 0, since = 0, segments = [], last = null, here = null, denied = false, lastSeen = 0, lock = null, savedAt = 0, slept = document.hidden, laps = [], lastAt = 0, plan = [0, 0, 0], cue = -1, muted = false;
 
   const seconds = () => Math.floor((banked + (state === 1 ? Date.now() - since : 0)) / 1000);
   const dist = (a, b) => { // metre
@@ -15,12 +15,17 @@
     return !reps ? -1 : s >= reps * c - walk ? 2 * reps - 1 : 2 * Math.floor(s / c) + (s % c >= run ? 1 : 0);
   }
   const spoken = s => [s >= 60 && `${Math.floor(s / 60)} dakika`, s % 60 > 0 && `${s % 60} saniye`].filter(Boolean).join(' ');
-  function announce(text) { window.chime?.(); setTimeout(() => say(text), 700); }
+  function announce(text, low) {
+    if (muted) return;
+    window.chime?.(low); setTimeout(() => say(text), 700);
+  }
   setInterval(() => {
     const n = phase();
     if (state !== 1 || document.hidden || n === cue) return;
     cue = n;
-    announce(n === 2 * plan[2] - 1 ? 'Aralıklar bitti. Eline sağlık.' : n % 2 ? `Yürü. ${spoken(plan[1])}.` : `Koş. ${spoken(plan[0])}.`);
+    if (n === 2 * plan[2] - 1) announce('Aralıklar bitti. Eline sağlık.');
+    else if (n % 2) announce(`Yürü. ${spoken(plan[1])}.`, true);
+    else announce(`Koş. ${spoken(plan[0])}.`);
   }, 500);
   // Sayfa kapanırsa koşu kaybolmasın
   function keep() {
@@ -98,6 +103,7 @@
     get: k => localStorage.getItem(k) ?? 'null',
     put: (k, v) => localStorage.setItem(k, v),
     poll,
+    mute(on) { muted = on; if (on) try { speechSynthesis.cancel(); } catch (e) {} },
     plan(run, walk, reps) { if (state === 0) plan = run > 0 && walk > 0 ? [run, walk, reps] : [0, 0, 0]; },
     toggle() {
       window.readySound?.();

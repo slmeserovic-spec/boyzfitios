@@ -106,7 +106,8 @@ h1{font-size:25px;font-weight:600;padding:22px 20px 12px}
 .dial input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-8px;border-radius:50%;background:#f1f3f4}
 .dial input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#f1f3f4}
 .sw{display:flex;align-items:center;justify-content:space-between;min-height:60px;font-size:17px;border-bottom:1px solid var(--line);cursor:pointer}
-.sw input{appearance:none;-webkit-appearance:none;width:52px;height:32px;margin:0;border-radius:16px;background:#3a4147;cursor:pointer;transition:background .2s;position:relative}
+.sw small{display:block;color:var(--mute);font-size:14px;margin-top:2px}.sw:has(small){min-height:68px}
+.sw input{flex:none;appearance:none;-webkit-appearance:none;width:52px;height:32px;margin:0;border-radius:16px;background:#3a4147;cursor:pointer;transition:background .2s;position:relative}
 .sw input::after{content:'';position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#f1f3f4;transition:transform .22s cubic-bezier(.3,1.4,.5,1)}
 .sw input:checked{background:var(--accent)}.sw input:checked::after{transform:translateX(20px)}
 .how summary{min-height:56px;display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:600;cursor:pointer;list-style:none}
@@ -306,7 +307,8 @@ const sgn=(d,l)=>`<button data-d="${d}" aria-label="${l}"><svg class="i" viewBox
 const dial=([k,l,u,a,b,st=1])=>`<div class="dial" data-k="${k}"><div class="r"><span>${l}</span><span><span class="num"></span><small>${u}</small></span></div><div class="c">${sgn(-1,l+' azalt')}<input type="range" min="${a}" max="${b}" step="${st}" aria-label="${l}">${sgn(1,l+' artır')}</div></div>`;
 const profView=()=>`<h1>Profil</h1><div class="scroll pro"><section id="boga"></section>${dial(DIAL[0])}${recCard()}<div class="avg"><div class="lab">Koşu başına ortalama</div><span class="num" id="avg"></span><small>kcal</small><div class="lab" id="avgN"></div></div><div class="sex" role="group" aria-label="Cinsiyet">Cinsiyet<div>${Object.entries(CINS).map(([k,[l]])=>`<button data-c="${k}">${l}</button>`).join('')}</div></div>
   ${DIAL.slice(1).map(dial).join('')}
-  <label class="sw">Dokunma sesleri<input type="checkbox" role="switch" data-snd ${prefs.ses===false?'':'checked'}></label>
+  <label class="sw"><span>Uygulama sesleri<small>Dokunma, kilometre ve koş, yürü anonsları</small></span><input type="checkbox" role="switch" data-all ${prefs.sus?'':'checked'}></label>
+  <label class="sw" id="tapSw" ${prefs.sus?'hidden':''}>Dokunma sesleri<input type="checkbox" role="switch" data-snd ${prefs.ses===false?'':'checked'}></label>
   <details class="how"><summary>Nasıl hesaplıyoruz?<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p id="c0"></p><ol>
   <li><b>Dinlenirken yaktığın.</b> Cinsiyet, kilo, boy ve yaşından günlük temel enerjin bulunur.<span class="calc" id="c1"></span></li>
   <li><b>Koşunun zorluğu.</b> Hızın, dinlenmenin kaç katı enerji harcadığını belirler.<span class="calc" id="c2"></span></li>
@@ -359,11 +361,12 @@ const go=n=>{screen=n;sel=peek=up=news=null;share=false;render()};
 // Kilometre sesi: tarayıcı sese ancak bir dokunuştan sonra izin verir, o yüzden Başlat'ta hazırlanır
 let audio=null,cue=-1;
 function readySound(){try{audio??=new AudioContext();audio.resume()}catch(e){}}
-function note(hz,at,len,vol,end=hz,type='sine'){if(!audio)return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;
+function note(hz,at,len,vol,end=hz,type='sine'){if(!audio||prefs.sus)return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;
   o.type=type;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+len);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0005,t+len);
   o.connect(g).connect(audio.destination);o.start(t);o.stop(t+len+.02)}
-function chime(){note(784,0,.45,.35,784,'triangle');note(1175,.14,.45,.35,1175,'triangle')}
+// Yürüyüşe geçerken aynı ses bir oktav pes çalar
+function chime(low){const k=low?.5:1;note(784*k,0,.45,.35,784*k,'triangle');note(1175*k,.14,.45,.35,1175*k,'triangle')}
 // Dokunma sesleri: kısa, pes ve kilometre sesinden çok daha kısık
 const SND={
   tap(){note(330,0,.07,.09,220)},
@@ -404,12 +407,13 @@ $('#phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(d.n)play('tab');else if(!['go','end','del'].includes(d.a))play('tap');
   if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d*(PLAN.find(x=>x[0]===k)?.[5]||1))}else if(d.l){peek=+d.l;$('#boga').innerHTML=bullCard()}else if(d.n)go(d.n);else if(d.p){prefs.aralik=d.p==='1';save('bf_prefs',prefs);planUpdate()}else if(d.t){const r=runs().find(x=>x.date===+d.t);go('hist');sel=r;render()}else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
 $('#phone').addEventListener('input',e=>{const d=e.target.closest('.dial');if(d&&prefs[d.dataset.k]!==+e.target.value){setPref(d.dataset.k,+e.target.value);tick()}
+  if('all' in e.target.dataset){prefs.sus=!e.target.checked;save('bf_prefs',prefs);N?.mute?.(prefs.sus);$('#tapSw').hidden=prefs.sus;play('tap')}
   if('snd' in e.target.dataset){prefs.ses=e.target.checked;save('bf_prefs',prefs);play('tap')}});
 $('#demo').onchange=()=>{if(screen==='hist')go('hist');if(screen==='prof')profUpdate()};
-if(N){take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>document.hidden||sync())}
+if(N){N.mute?.(!!prefs.sus);take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>document.hidden||sync())}
 else setInterval(()=>{if(live.state!==1)return;const k=Math.floor(live.m/1000);for(let i=$('#fast').checked?60:1;i--;)step(live);
   const n=Math.floor(live.m/1000);if(n>k)lapDone(),chime(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);
-  if(live.plan){const c=phase(live.plan,live.sec);if(c!==cue){cue=c;chime();toast(c===2*live.plan[2]-1?'Aralıklar bitti':c%2?'Yürü':'Koş')}}update()},1000);
+  if(live.plan){const c=phase(live.plan,live.sec);if(c!==cue){cue=c;chime(c%2&&c!==2*live.plan[2]-1);toast(c===2*live.plan[2]-1?'Aralıklar bitti':c%2?'Yürü':'Koş')}}update()},1000);
 render();
 </script>
 </body>

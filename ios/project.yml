@@ -14,7 +14,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kisisel.boyzfit
         PRODUCT_MODULE_NAME: BoyzFit
-        MARKETING_VERSION: "2.1"
+        MARKETING_VERSION: "2.2"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"

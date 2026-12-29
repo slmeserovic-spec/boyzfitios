@@ -19,6 +19,8 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
     private let gps = CLLocationManager()
     private let voice = AVSpeechSynthesizer()
     private var ding: AVAudioPlayer?
+    private var lowDing: AVAudioPlayer? // yürüyüşe geçerken, bir oktav pes
+    private var muted = false
     private var state = State.ready
     private var meters = 0.0
     private var banked = 0.0
@@ -42,8 +44,10 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         gps.activityType = .fitness
         gps.pausesLocationUpdatesAutomatically = false
         voice.delegate = self
-        ding = try? AVAudioPlayer(data: Recorder.dingSound())
+        ding = try? AVAudioPlayer(data: Recorder.dingSound(pitch: 1))
+        lowDing = try? AVAudioPlayer(data: Recorder.dingSound(pitch: 0.5))
         ding?.prepareToPlay()
+        lowDing?.prepareToPlay()
         if let d = Store.read("bf_live"), let s = try? JSONDecoder().decode(Saved.self, from: d) {
             state = .paused
             meters = s.meters
@@ -179,8 +183,10 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         cue = now
         if now == 2 * plan[2] - 1 {
             announce("Aralıklar bitti. Eline sağlık.")
+        } else if now % 2 == 1 {
+            announce("Yürü. \(spoken(plan[1])).", low: true)
         } else {
-            announce(now % 2 == 1 ? "Yürü. \(spoken(plan[1]))." : "Koş. \(spoken(plan[0])).")
+            announce("Koş. \(spoken(plan[0])).")
         }
     }
 
@@ -235,13 +241,21 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
 
     // MARK: Kilometre sesi ve anons
 
-    private func announce(_ text: String) {
+    /// Profil'deki "Uygulama sesleri" kapalıysa hiçbir şey çalmaz.
+    func mute(_ on: Bool) {
+        muted = on
+        if on { voice.stopSpeaking(at: .immediate) }
+    }
+
+    private func announce(_ text: String, low: Bool = false) {
+        guard !muted else { return }
         let audio = AVAudioSession.sharedInstance()
         // Müzik kapanmaz, anons süresince kısılır
         try? audio.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
         try? audio.setActive(true)
-        ding?.currentTime = 0
-        ding?.play()
+        let sound = low ? lowDing : ding
+        sound?.currentTime = 0
+        sound?.play()
         let u = AVSpeechUtterance(string: text)
         u.voice = AVSpeechSynthesisVoice(language: "tr-TR")
         u.preUtteranceDelay = 0.7
@@ -249,7 +263,11 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         voice.speak(u)
     }
 
-    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { spoke() }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { spoke() }
+
+    private func spoke() {
         speaking -= 1
         guard speaking <= 0 else { return } // sırada başka anons var
         speaking = 0
@@ -257,7 +275,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
     }
 
     /// Ön izlemedeki iki notalı ses, WAV olarak.
-    private static func dingSound() -> Data {
+    private static func dingSound(pitch: Double) -> Data {
         let rate = 44100
         let count = rate * 6 / 10
         var pcm = Data(capacity: count * 2)
@@ -268,7 +286,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         for i in 0..<count {
             let t = Double(i) / Double(rate)
             let tail = min(1, (0.6 - t) / 0.03)
-            let v = (note(784, t) + note(1175, t - 0.14)) * tail * 0.4
+            let v = (note(784 * pitch, t) + note(1175 * pitch, t - 0.14)) * tail * 0.4
             let sample = Int16(max(-1, min(1, v)) * 32767)
             withUnsafeBytes(of: sample.littleEndian) { pcm.append(contentsOf: $0) }
         }
