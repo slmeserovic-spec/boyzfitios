@@ -127,7 +127,17 @@ h1{font-size:25px;font-weight:600;padding:22px 20px 12px}
 .dots{display:flex;justify-content:space-between;margin:10px 0 12px}.dots span{display:grid;justify-items:center;gap:5px;font-size:13px;color:var(--mute)}
 .dots i{width:32px;height:32px;border-radius:50%;background:#2f363c;display:grid;place-items:center;color:#fff}.dots svg.i{width:20px;height:20px;stroke-width:2.6}
 .dots .ran i{background:var(--accent)}.dots .now{color:var(--fg);font-weight:600}.dots .now:not(.ran) i{box-shadow:inset 0 0 0 2px #7c868e}
-#boga+.dial{padding-top:0}#boga+.dial+.avg{padding-top:16px;margin-top:0}
+#boga+.dial{padding-top:0}
+.recs{border-bottom:1px solid var(--line);padding:16px 0 10px;margin-bottom:16px}.recs h2,.info h2{font-size:17px;font-weight:600;margin:0 0 6px}
+#phone .recs button,.recs div{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;min-height:58px;font-size:16px}
+.recs small{display:block;color:var(--mute);font-size:14px;margin-top:2px}.recs .num{font-size:32px}
+.up .recs{border:0;margin:0;padding:0 8px}.map.still{height:290px;flex:none}
+.info h2{margin-top:18px}.splits{list-style:none;margin:0 0 14px;padding:0}.splits li{display:flex;align-items:center;gap:10px;margin:5px 0}
+.splits span{width:28px;text-align:right;color:var(--mute);font-size:15px}.splits i{height:30px;border-radius:8px;background:#343c43;display:flex;align-items:center;padding-left:10px;font-style:normal;flex:none;max-width:calc(100% - 38px)}
+.splits .top{background:var(--accent)}.splits b{font-size:20px;font-weight:600}
+#phone .mode{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:44px;margin:-6px 0 6px;font-size:16px;color:var(--mute);border-radius:22px}
+.mode svg.i{width:18px;height:18px}#phone .mode.hot,#phone .mode.cool{color:#fff;font-weight:600;background:#a8323a;pointer-events:none}#phone .mode.cool{background:#343c43}.hot svg,.cool svg{display:none}
+#phone .pro>.cta{width:100%;margin-top:18px}#planSum{margin-top:14px;line-height:1.5}
 .herd{display:flex;gap:6px;margin:14px 0 18px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 #phone .herd button{flex:1;min-width:0;height:52px;border-radius:10px;background:#1f2428;overflow:hidden;display:flex;align-items:flex-end}
 #phone .herd button[aria-pressed=true]{background:#3a4147}
@@ -162,7 +172,7 @@ const N=window.BoyzNative; // yalnızca Android uygulamasında var
 if(N){document.body.classList.add('app');$('#demo').checked=$('#fast').checked=false}
 const load=(k,d)=>{try{return JSON.parse(N?N.get(k):localStorage.getItem(k))??d}catch(e){return d}};
 const save=(k,v)=>{try{const j=JSON.stringify(v);N?N.put(k,j):localStorage.setItem(k,j)}catch(e){}};
-const prefs=load('bf_prefs',{kilo:70,boy:175,yas:20});prefs.hedef??=3;
+const prefs=load('bf_prefs',{kilo:70,boy:175,yas:20});prefs.hedef??=3;prefs.kos??=120;prefs.yuru??=60;prefs.tekrar??=8;
 // Süre, mesafe ve tempo MainActivity.kt ile aynı; kalori hesabı burada yenilendi, Android'e aktarılacak
 const clock=s=>`${Math.floor(s/3600)}:${two(Math.floor(s/60)%60)}:${two(s%60)}`;
 const km=m=>(m/1000).toFixed(2).replace('.',',');
@@ -173,12 +183,12 @@ const burn=(s,m)=>{const raw=10*prefs.kilo+6.25*prefs.boy-5*prefs.yas+CINS[prefs
   t=Math.min(1,Math.max(0,(v-100)/(400/3-100))),div=35/(1+t);return{raw,bmr,v,div,met:1+v/div}};
 const kcal=(s,m)=>{if(s<=0)return 0;const b=burn(s,m);return Math.floor(b.bmr/24*b.met*s/3600)};
 const day=t=>new Date(t).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
-const fresh=()=>({state:0,sec:0,m:0,pos:START,head:Math.random()*6,segs:[]});
+const fresh=()=>({state:0,sec:0,m:0,pos:START,head:Math.random()*6,segs:[],km:[],plan:null});
 function step(r,v=2.6,rnd=Math.random){r.head+=.0035+(rnd()-.5)*.09;const d=v/111320;
-  r.pos=[r.pos[0]+Math.cos(r.head)*d,r.pos[1]+Math.sin(r.head)*d/.7526];r.m+=v;r.sec++;r.segs.at(-1).push(r.pos)}
+  r.pos=[r.pos[0]+Math.cos(r.head)*d,r.pos[1]+Math.sin(r.head)*d/.7526];r.m+=v;r.sec++;if(r.m>=1000*(r.km.length+1))r.km.push(r.sec);r.segs.at(-1).push(r.pos)}
 const samples=[[1935,2.71,2],[2710,2.55,5],[1290,2.92,8],[3480,2.48,12]].map(([sec,v,ago],n)=>{
   let s=n*7919+7;const rnd=()=>(s=s*16807%2147483647)/2147483647,r=fresh();r.head=n*1.7;r.segs=[[r.pos]];while(r.sec<sec)step(r,v,rnd);
-  return{date:Date.now()-ago*864e5,sec,m:r.m,kcal:kcal(sec,r.m),route:r.segs,demo:true}});
+  return{date:Date.now()-ago*864e5,sec,m:r.m,kcal:kcal(sec,r.m),route:r.segs,km:r.km,demo:true}});
 const runs=()=>[...load('bf_runs',[]),...($('#demo').checked?samples:[])].sort((a,b)=>b.date-a.date);
 // Koşulan her gün bir sayı alır; aynı günün ikinci koşusu aynı günde kalır
 const dayNo=(r,all=runs())=>{const d=x=>new Date(x.date).toDateString(),old=all.filter(x=>x.date<=r.date),same=old.filter(x=>d(x)===d(r)).length;
@@ -191,13 +201,14 @@ const runView=()=>`<div class="logo"><svg viewBox="-262 -78 524 182" role="img" 
   <div class="track"><svg viewBox="0 0 310 150" aria-hidden="true"><path d="${OVAL}" fill="none" stroke="#2b3136" stroke-width="16"/><path id="lap" d="${OVAL}" pathLength="100" fill="none" stroke="var(--accent)" stroke-width="16" stroke-dasharray="0 101"/><path d="M150 3V19" stroke="#f1f3f4" stroke-width="3"/></svg>
   <div class="in"><div><span class="num" id="km"></span><small>km</small></div><div class="lab" id="lapText"></div></div></div>
   <div class="stats">${stat('','Süre','time')}${stat('','Tempo /km','pace')}${stat('','Kalori','kcal')}</div>
+  <button class="mode" id="mode" data-a="plan"><span id="modeText"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
   <div class="acts" id="acts"><button class="end" data-a="end">Koşuyu bitir</button><button class="go" data-a="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="goIcon"/></svg><span id="goText"></span></button></div></div>`;
 function thumb(route){const all=route.flat(),every=Math.max(1,Math.floor(all.length/120)),p=all.filter((_,i)=>i%every===0);
   if(p.length<2)return '<svg class="thumb" viewBox="0 0 60 60" aria-hidden="true"></svg>';
   const x=p.map(q=>q[1]*.7526),y=p.map(q=>-q[0]),a=Math.min(...x),b=Math.min(...y),w=Math.max(...x)-a,h=Math.max(...y)-b,k=42/(Math.max(w,h)||1);
   return `<svg class="thumb" viewBox="0 0 60 60" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" points="${p.map((_,i)=>`${30+(x[i]-a-w/2)*k},${30+(y[i]-b-h/2)*k}`).join(' ')}"/></svg>`}
 const histView=()=>`<h1>Koşularım</h1><div class="scroll">${weekCard()}${runs().map((r,i,all)=>{const g=dayNo(r,all);return `<button class="item" data-r="${i}">${thumb(r.route)}<span><div class="num">Gün ${g.n}</div><div class="lab">${day(r.date)}, ${Math.floor(r.sec/60)} dk${g.k}</div></span></button>`}).join('')||'<div class="none"><img src="/logo.svg" alt=""><p class="empty">Henüz koşu yok. 15 dakikayı geçen koşuların burada görünür.</p></div>'}</div>`;
-const detView=r=>`<button class="back" data-a="back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Koşularım</button><div class="map"></div><div class="info"><div class="lab">Gün ${dayNo(r).n}, ${day(r.date)}</div><div class="in-line"><span class="num big">${km(r.m)}</span> <span class="lab">km</span></div><div class="stats">${stat(clock(r.sec),'Süre')}${stat(pace(r.sec,r.m),'Tempo /km')}${stat(r.kcal,'Kalori')}</div><div class="del" id="del"><button class="cta" data-a="share">Paylaşım görseli</button><button data-a="ask">Sil</button></div></div>`;
+const detView=r=>`<button class="back" data-a="back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Koşularım</button><div class="scroll"><div class="map still"></div><div class="info"><div class="lab">Gün ${dayNo(r).n}, ${day(r.date)}</div><div class="in-line"><span class="num big">${km(r.m)}</span> <span class="lab">km</span></div><div class="stats">${stat(clock(r.sec),'Süre')}${stat(pace(r.sec,r.m),'Tempo /km')}${stat(r.kcal,'Kalori')}</div>${r.plan?`<div class="lab">Aralıklı: ${planText(r.plan)}</div>`:''}${splits(r)}<div class="del" id="del"><button class="cta" data-a="share">Paylaşım görseli</button><button data-a="ask">Sil</button></div></div></div>`;
 const shareView=()=>`<button class="back" data-a="back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Koşularım</button><div class="share"><canvas id="png" width="1080" height="1350" role="img" aria-label="Paylaşım görseli ön izlemesi"></canvas><p class="lab">Kareli alan saydam, görselde çıkmaz</p>${N?.web?'<button class="cta" data-a="send">Paylaş veya kaydet</button>':N?'<div class="two"><button class="cta alt" data-a="png">Galeriye kaydet</button><button class="cta" data-a="send">Paylaş</button></div>':'<button class="cta" data-a="png">PNG olarak indir</button>'}</div>`;
 // Saydam zeminli paylaşım görseli, 1080 × 1350
 async function drawShare(cv,r){
@@ -267,10 +278,33 @@ function weekCard(){const all=runs(),w=weekDays(all),n=w.size,g=prefs.hedef,st=s
   return `<section class="week"><div class="r"><span>Bu hafta</span><span><span class="num">${n}/${g}</span><small>gün</small></span></div>
   <div class="dots" role="img" aria-label="Bu hafta ${n} gün koştun, hedef ${g}">${['Pt','Sa','Ça','Pe','Cu','Ct','Pz'].map((d,i)=>`<span class="${w.has(i)?'ran':''} ${i===now?'now':''}"><i>${w.has(i)?'<svg class="i" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg>':''}</i>${d}</span>`).join('')}</div>
   <div class="lab">${n>=g?'Hedef tamam':`Hedefe ${g-n} gün kaldı`}${st?`, ${st} haftadır tutturuyorsun`:''}</div></section>`}
+// Kilometre süreleri ve rekorlar. r.km: her kilometrenin tamamlandığı saniye
+const mmss=s=>`${Math.floor(Math.round(s)/60)}:${two(Math.round(s)%60)}`;
+const best=(r,n)=>Math.min(...(r.km||[]).slice(n-1).map((t,i)=>t-(i?r.km[i-1]:0)));
+const REC=[['En uzun koşu',r=>-r.m,r=>km(r.m)+' km'],['En hızlı 1 km',r=>best(r,1),r=>mmss(best(r,1))],['En hızlı 5 km',r=>best(r,5),r=>mmss(best(r,5))]];
+const records=all=>REC.map(([,f])=>all.reduce((b,r)=>f(r)<(b?f(b):Infinity)?r:b,null));
+const mine=()=>{const all=runs(),own=all.filter(x=>!x.demo);return own.length?own:all};
+const recCard=()=>`<section class="recs"><h2>Rekorlar</h2>${records(mine()).map((r,i)=>r?`<button data-t="${r.date}"><span>${REC[i][0]}<small>${day(r.date)}</small></span><span class="num">${REC[i][2](r)}</span></button>`:`<div><span>${REC[i][0]}<small>Henüz ölçülmedi</small></span><span class="num">–</span></div>`).join('')}</section>`;
+function splits(r){const k=r.km||[];if(!k.length)return'';const t=k.map((x,i)=>x-(i?k[i-1]:0)),f=Math.min(...t),rest=r.m-1000*k.length,rows=t.map((x,i)=>[i+1,x,i===t.indexOf(f)&&k.length>1]);
+  if(rest>=100)rows.push([n1(rest/1000,1),(r.sec-k.at(-1))/(rest/1000),false]);
+  return `<h2>Kilometre temposu</h2><ol class="splits">${rows.map(([n,x,b])=>`<li><span>${n}</span><i style="width:${Math.max(12,Math.min(100,f/x*100)).toFixed(0)}%" class="${b?'top':''}"><b class="num">${mmss(x)}</b></i></li>`).join('')}</ol>`}
+let news=null,later='';
+const recView=()=>`<div class="up"><h2>Yeni rekor</h2>${bull(lvl(total()),'pop',fit(lvl(total())))}<div class="recs">${news.map(i=>`<div><span>${REC[i][0]}</span><span class="num">${REC[i][2](sel)}</span></div>`).join('')}</div><button class="cta" data-a="next">Devam</button></div>`;
+// Aralıklı koşu: [koş, yürü, tekrar] saniye. Son koşudan sonra yürüyüş yok
+const planNow=()=>prefs.aralik?[prefs.kos,prefs.yuru,prefs.tekrar]:null;
+const planLen=([a,b,n])=>n*(a+b)-b;
+const phase=([a,b,n],s)=>s>=planLen([a,b,n])?2*n-1:2*Math.floor(s/(a+b))+(s%(a+b)>=a?1:0);
+const planText=p=>`${p[2]} × ${mmss(p[0])} koş, ${mmss(p[1])} yürü`;
+function modeText(){const p=live.state?live.plan:planNow();if(!p)return live.state?'':'Serbest koşu';if(!live.state)return planText(p);
+  const i=phase(p,live.sec);if(i===2*p[2]-1)return'Aralıklar bitti';const s=live.sec%(p[0]+p[1]);return `${i%2?'Yürü':'Koş'}, ${mmss((i%2?p[0]+p[1]:p[0])-s)} kaldı (${(i>>1)+1}/${p[2]})`}
+const PLAN=[['kos','Koş','dk',30,900,30,mmss],['yuru','Yürü','dk',30,600,30,mmss],['tekrar','Tekrar','kez',2,20]];
+const planView=()=>`<button class="back" data-n="run"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Koşu</button><div class="scroll pro"><div class="sex kind" role="group" aria-label="Koşu türü"><div><button data-p="0">Serbest</button><button data-p="1">Aralıklı</button></div></div><div id="planBox">${PLAN.map(dial).join('')}</div><p class="lab" id="planSum"></p><button class="cta" data-n="run">Tamam</button></div>`;
+function planUpdate(){dials();document.querySelectorAll('.kind button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.p===+!!prefs.aralik));$('#planBox').hidden=!prefs.aralik;
+  const t=planLen([prefs.kos,prefs.yuru,prefs.tekrar]);$('#planSum').textContent=prefs.aralik?`Toplam ${mmss(t)}. Ne zaman koşup ne zaman yürüyeceğini sesle söyler.${t<900?' 15 dakikayı doldurmazsan koşu kaydedilmez.':''}`:'Süre ve mesafe sınırı olmadan, kendi temponda koş.'}
 const n1=(x,d=0)=>x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const sgn=(d,l)=>`<button data-d="${d}" aria-label="${l}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14${d>0?'M12 5v14':''}"/></svg></button>`;
-const dial=([k,l,u,a,b])=>`<div class="dial" data-k="${k}"><div class="r"><span>${l}</span><span><span class="num"></span><small>${u}</small></span></div><div class="c">${sgn(-1,l+' azalt')}<input type="range" min="${a}" max="${b}" aria-label="${l}">${sgn(1,l+' artır')}</div></div>`;
-const profView=()=>`<h1>Profil</h1><div class="scroll pro"><section id="boga"></section>${dial(DIAL[0])}<div class="avg"><div class="lab">Koşu başına ortalama</div><span class="num" id="avg"></span><small>kcal</small><div class="lab" id="avgN"></div></div><div class="sex" role="group" aria-label="Cinsiyet">Cinsiyet<div>${Object.entries(CINS).map(([k,[l]])=>`<button data-c="${k}">${l}</button>`).join('')}</div></div>
+const dial=([k,l,u,a,b,st=1])=>`<div class="dial" data-k="${k}"><div class="r"><span>${l}</span><span><span class="num"></span><small>${u}</small></span></div><div class="c">${sgn(-1,l+' azalt')}<input type="range" min="${a}" max="${b}" step="${st}" aria-label="${l}">${sgn(1,l+' artır')}</div></div>`;
+const profView=()=>`<h1>Profil</h1><div class="scroll pro"><section id="boga"></section>${dial(DIAL[0])}${recCard()}<div class="avg"><div class="lab">Koşu başına ortalama</div><span class="num" id="avg"></span><small>kcal</small><div class="lab" id="avgN"></div></div><div class="sex" role="group" aria-label="Cinsiyet">Cinsiyet<div>${Object.entries(CINS).map(([k,[l]])=>`<button data-c="${k}">${l}</button>`).join('')}</div></div>
   ${DIAL.slice(1).map(dial).join('')}
   <label class="sw">Dokunma sesleri<input type="checkbox" role="switch" data-snd ${prefs.ses===false?'':'checked'}></label>
   <details class="how"><summary>Nasıl hesaplıyoruz?<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p id="c0"></p><ol>
@@ -278,10 +312,12 @@ const profView=()=>`<h1>Profil</h1><div class="scroll pro"><section id="boga"></
   <li><b>Koşunun zorluğu.</b> Hızın, dinlenmenin kaç katı enerji harcadığını belirler.<span class="calc" id="c2"></span></li>
   <li><b>Süreyle çarpım.</b> Saatlik temel enerji, zorluk ve süre çarpılır.<span class="calc" id="c3"></span></li></ol>
   <p>Sonuç tahmindir. Yokuş, rüzgâr ve nabız hesaba katılmaz.</p></details></div>`;
+function dials(){
+  document.querySelectorAll('.dial').forEach(d=>{const i=d.querySelector('input'),v=prefs[d.dataset.k];i.value=v;d.querySelector('.num').textContent=(DIAL.concat(PLAN).find(x=>x[0]===d.dataset.k)[6]||String)(v);
+    i.style.setProperty('--p',`calc(13px + (100% - 26px)*${(i.value-i.min)/(i.max-i.min)})`)});}
 function profUpdate(){
+  dials();
   $('#boga').innerHTML=bullCard();
-  document.querySelectorAll('.dial').forEach(d=>{const i=d.querySelector('input'),v=prefs[d.dataset.k];i.value=v;d.querySelector('.num').textContent=v;
-    i.style.setProperty('--p',`calc(13px + (100% - 26px)*${(i.value-i.min)/(i.max-i.min)})`)});
   document.querySelectorAll('.sex button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===(prefs.cins||'')));
   // Kendi koşuların varsa yalnızca onlar, yoksa örnekler; güncel profille hesaplanır
   const all=runs(),own=all.filter(x=>!x.demo),use=own.length?own:all;
@@ -292,13 +328,13 @@ function profUpdate(){
   $('#c1').textContent=`10 × ${prefs.kilo} + 6,25 × ${prefs.boy} − 5 × ${prefs.yas} ${o<0?'−':'+'} ${Math.abs(o)} ${b.raw<800?'(sonuç düşük, en az 800 alınır)':'= '+n1(b.bmr)+' kcal/gün'}`;
   $('#c2').textContent=r?`1 + ${n1(b.v)} m/dk ÷ ${n1(b.div,1)} = ${n1(b.met,1)} kat`:'';
   $('#c3').textContent=r?`${n1(b.bmr)} ÷ 24 × ${n1(b.met,1)} × ${n1(r.sec/3600,2)} saat ≈ ${kcal(r.sec,r.m)} kcal`:''}
-function setPref(k,v){const d=DIAL.find(x=>x[0]===k);prefs[k]=Math.min(d[4],Math.max(d[3],v));save('bf_prefs',prefs);profUpdate()}
+function setPref(k,v){const d=DIAL.concat(PLAN).find(x=>x[0]===k);prefs[k]=Math.min(d[4],Math.max(d[3],v));save('bf_prefs',prefs);screen==='plan'?planUpdate():profUpdate()}
 function render(){
   if(map)map.remove();map=me=null;
-  const key=[screen,sel&&sel.date,share,up].join();$('#view').classList.remove('enter');if(key!==lastKey){void $('#view').offsetWidth;$('#view').classList.add('enter')}lastKey=key;
-  $('#view').innerHTML=screen==='run'?runView():screen==='prof'?profView():sel?(up!==null?upView():share?shareView():detView(sel)):histView();
-  $('#nav').innerHTML=NAV.map(([k,l,p])=>`<button data-n="${k}" ${k===screen?'aria-current="page"':''}><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('');
-  if(screen==='prof')profUpdate();
+  const key=[screen,sel&&sel.date,share,up,news].join();$('#view').classList.remove('enter');if(key!==lastKey){void $('#view').offsetWidth;$('#view').classList.add('enter')}lastKey=key;
+  $('#view').innerHTML=screen==='run'?runView():screen==='prof'?profView():screen==='plan'?planView():sel?(up!==null?upView():news?recView():share?shareView():detView(sel)):histView();
+  $('#nav').innerHTML=NAV.map(([k,l,p])=>`<button data-n="${k}" ${k===(screen==='plan'?'run':screen)?'aria-current="page"':''}><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('');
+  if(screen==='prof')profUpdate();if(screen==='plan')planUpdate();
   if($('#png'))drawShare($('#png'),sel);
   const box=$('.map');if(!box)return;
   map=L.map(box,{zoomControl:false}).setView(live.pos,16);map.attributionControl.setPrefix(false);
@@ -312,15 +348,16 @@ function update(){if(screen!=='run')return;
   p.style.strokeDasharray=live.m?`${lap/10} 101`:'0 101';
   $('#km').textContent=km(live.m);$('#time').textContent=clock(live.sec);$('#pace').textContent=pace(live.sec,live.m);$('#kcal').textContent=kcal(live.sec,live.m);
   $('#lapText').textContent=live.state?`${Math.floor(live.m/1000)+1}. tur, ${Math.floor(lap)} m`:N&&!live.fix?'Konum aranıyor':'Her kilometre bir tur';
+  const mt=modeText();$('#mode').hidden=!mt;$('#modeText').textContent=mt;$('#mode').className='mode'+(live.state&&live.plan?/^Koş/.test(mt)?' hot':' cool':'');
   $('#acts').className='acts'+(live.state?' on':'');
   $('#goText').textContent=['Başlat','Durdur','Devam'][live.state];
   $('#goIcon').setAttribute('d',live.state===1?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4l14 8-14 8z');
   line.setLatLngs(live.segs);me.setLatLng(live.pos);if(N)me.setStyle({opacity:live.fix?1:0,fillOpacity:live.fix?1:0});map.panTo(live.pos,{animate:false})}
 function lapDone(){const t=$('.track');if(!t)return;t.classList.remove('done');void t.offsetWidth;t.classList.add('done');setTimeout(()=>t.classList.remove('done'),700)}
 let tt;function toast(s){const t=$('#toast');t.textContent=s;t.className=screen==='run'||share?'':'low';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)}
-const go=n=>{screen=n;sel=peek=up=null;share=false;render()};
+const go=n=>{screen=n;sel=peek=up=news=null;share=false;render()};
 // Kilometre sesi: tarayıcı sese ancak bir dokunuştan sonra izin verir, o yüzden Başlat'ta hazırlanır
-let audio=null;
+let audio=null,cue=-1;
 function readySound(){try{audio??=new AudioContext();audio.resume()}catch(e){}}
 function note(hz,at,len,vol,end=hz,type='sine'){if(!audio)return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;
   o.type=type;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+len);
@@ -341,20 +378,21 @@ const play=k=>{if(prefs.ses===false)return;readySound();SND[k]()};
 let lastTick=0;const tick=()=>{const t=performance.now();if(t-lastTick>45){lastTick=t;play('tick')}};
 const pngName=r=>`boyzfit-${new Date(r.date).toLocaleDateString('sv')}-${(r.m/1000).toFixed(2)}km.png`;
 const cursor=()=>[Math.max(0,live.segs.length-1),live.segs.at(-1)?.length||0];
-function take(r){live.state=r.st;live.sec=r.sec;live.m=r.m;r.n.forEach((pts,i)=>{const at=r.si+i;while(live.segs.length<=at)live.segs.push([]);live.segs[at].push(...pts)});
+function take(r){live.km=r.k||[];live.plan=r.p&&r.p[2]?r.p:null;live.state=r.st;live.sec=r.sec;live.m=r.m;r.n.forEach((pts,i)=>{const at=r.si+i;while(live.segs.length<=at)live.segs.push([]);live.segs[at].push(...pts)});
   live.pos=r.here||live.segs.flat().at(-1)||live.pos;live.fix=!!r.here}
 function sync(){const k=Math.floor(live.m/1000);take(JSON.parse(N.poll(...cursor())));const n=Math.floor(live.m/1000);
   if(n>k&&live.state)lapDone(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);update()}
 window.goBack=()=>{if(sel||screen!=='run'){go(sel?'hist':'run');return true}return false};
 const ACT={
-  go(){if(N){const r=N.toggle();if(r!=='ok'){toast('Kesin konum izni ver, sonra tekrar bas');return}sync();play(live.state===1?'start':'pause');return}
-    readySound();play(live.state===1?'pause':'start');if(live.state===1)live.state=2;else{live.segs.push([live.pos]);live.state=1}update()},
-  end(){if(N)take(JSON.parse(N.finish(...cursor())));const ok=live.sec>=900,mine=()=>lvl(load('bf_runs',[]).reduce((t,x)=>t+x.m,0)),was=mine(),days=()=>weekDays(load('bf_runs',[])).size,had=days();play(ok?'save':'tap');
-    if(ok)save('bf_runs',[...load('bf_runs',[]),{date:Date.now(),sec:live.sec,m:live.m,kcal:kcal(live.sec,live.m),route:live.segs}]);
+  go(){if(N){if(!live.state)N.plan?.(...(planNow()||[0,0,0]));const r=N.toggle();if(r!=='ok'){toast('Kesin konum izni ver, sonra tekrar bas');return}sync();play(live.state===1?'start':'pause');return}
+    readySound();play(live.state===1?'pause':'start');if(live.state===1)live.state=2;else{if(!live.state){live.plan=planNow();cue=-1}live.segs.push([live.pos]);live.state=1}update()},
+  end(){if(N)take(JSON.parse(N.finish(...cursor())));const ok=live.sec>=900,rank=()=>lvl(load('bf_runs',[]).reduce((t,x)=>t+x.m,0)),was=rank(),old=records(load('bf_runs',[])),days=()=>weekDays(load('bf_runs',[])).size,had=days();play(ok?'save':'tap');
+    if(ok)save('bf_runs',[...load('bf_runs',[]),{date:Date.now(),sec:live.sec,m:live.m,kcal:kcal(live.sec,live.m),route:live.segs,km:live.km,plan:live.plan}]);
     live=fresh();lastLap=0;go(ok?'hist':'run');
-    if(ok){sel=runs().find(r=>!r.demo);share=true;if(mine()>was){up=mine();setTimeout(()=>play('level'),450)}render()}toast(ok?had<prefs.hedef&&days()>=prefs.hedef?'Koşu kaydedildi, haftalık hedefin tamam':'Koşu kaydedildi':'15 dakika dolmadı, kaydedilmedi')},
+    if(ok){sel=runs().find(r=>!r.demo);share=true;const now=records(load('bf_runs',[])),won=now.flatMap((r,i)=>old[i]&&r!==old[i]&&r.date===sel.date?[i]:[]);if(won.length)news=won;if(rank()>was)up=rank();if(won.length||rank()>was){setTimeout(()=>play('level'),450)}render()}later=(ok?had<prefs.hedef&&days()>=prefs.hedef?'Koşu kaydedildi, haftalık hedefin tamam':'Koşu kaydedildi':'15 dakika dolmadı, kaydedilmedi');if(up===null&&!news)toast(later)},
   back(){go('hist')},
-  next(){up=null;render()},
+  next(){if(up!==null)up=null;else news=null;render();if(!news)toast(later)},
+  plan(){if(!live.state)go('plan')},
   share(){share=true;render()},
   send(){N.share($('#png').toDataURL('image/png'),pngName(sel))},
   png(){const r=sel;if(N){toast(N.savePng($('#png').toDataURL('image/png'),pngName(r))?'Galeriye kaydedildi':'Kaydedilemedi');return}$('#png').toBlob(b=>{const u=URL.createObjectURL(b),a=document.createElement('a');
@@ -364,13 +402,14 @@ const ACT={
   del(){play('del');save('bf_runs',load('bf_runs',[]).filter(r=>r.date!==sel.date));go('hist');toast('Koşu silindi')}};
 $('#phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.n)play('tab');else if(!['go','end','del'].includes(d.a))play('tap');
-  if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d)}else if(d.l){peek=+d.l;$('#boga').innerHTML=bullCard()}else if(d.n)go(d.n);else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
+  if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d*(PLAN.find(x=>x[0]===k)?.[5]||1))}else if(d.l){peek=+d.l;$('#boga').innerHTML=bullCard()}else if(d.n)go(d.n);else if(d.p){prefs.aralik=d.p==='1';save('bf_prefs',prefs);planUpdate()}else if(d.t){const r=runs().find(x=>x.date===+d.t);go('hist');sel=r;render()}else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
 $('#phone').addEventListener('input',e=>{const d=e.target.closest('.dial');if(d&&prefs[d.dataset.k]!==+e.target.value){setPref(d.dataset.k,+e.target.value);tick()}
   if('snd' in e.target.dataset){prefs.ses=e.target.checked;save('bf_prefs',prefs);play('tap')}});
 $('#demo').onchange=()=>{if(screen==='hist')go('hist');if(screen==='prof')profUpdate()};
 if(N){take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>document.hidden||sync())}
 else setInterval(()=>{if(live.state!==1)return;const k=Math.floor(live.m/1000);for(let i=$('#fast').checked?60:1;i--;)step(live);
-  const n=Math.floor(live.m/1000);if(n>k)lapDone(),chime(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);update()},1000);
+  const n=Math.floor(live.m/1000);if(n>k)lapDone(),chime(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);
+  if(live.plan){const c=phase(live.plan,live.sec);if(c!==cue){cue=c;chime();toast(c===2*live.plan[2]-1?'Aralıklar bitti':c%2?'Yürü':'Koş')}}update()},1000);
 render();
 </script>
 </body>

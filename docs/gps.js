@@ -2,21 +2,34 @@
 // Arayüzle konuştuğu işlevler MainActivity.kt içindeki Bridge ile aynı.
 (() => {
   const KEY = 'bf_live', GAP = 20000;
-  let state = 0, meters = 0, banked = 0, since = 0, segments = [], last = null, here = null, denied = false, lastSeen = 0, lock = null, savedAt = 0, slept = document.hidden;
+  let state = 0, meters = 0, banked = 0, since = 0, segments = [], last = null, here = null, denied = false, lastSeen = 0, lock = null, savedAt = 0, slept = document.hidden, laps = [], lastAt = 0, plan = [0, 0, 0], cue = -1;
 
   const seconds = () => Math.floor((banked + (state === 1 ? Date.now() - since : 0)) / 1000);
   const dist = (a, b) => { // metre
     const r = Math.PI / 180, x = (b[1] - a[1]) * r * Math.cos((a[0] + b[0]) / 2 * r), y = (b[0] - a[0]) * r;
     return Math.hypot(x, y) * 6371008.8;
   };
+  // Çift koş, tek yürü, sonuncusu bitiş; plan yoksa -1
+  function phase() {
+    const [run, walk, reps] = plan, s = seconds(), c = run + walk;
+    return !reps ? -1 : s >= reps * c - walk ? 2 * reps - 1 : 2 * Math.floor(s / c) + (s % c >= run ? 1 : 0);
+  }
+  const spoken = s => [s >= 60 && `${Math.floor(s / 60)} dakika`, s % 60 > 0 && `${s % 60} saniye`].filter(Boolean).join(' ');
+  function announce(text) { window.chime?.(); setTimeout(() => say(text), 700); }
+  setInterval(() => {
+    const n = phase();
+    if (state !== 1 || document.hidden || n === cue) return;
+    cue = n;
+    announce(n === 2 * plan[2] - 1 ? 'Aralıklar bitti. Eline sağlık.' : n % 2 ? `Yürü. ${spoken(plan[1])}.` : `Koş. ${spoken(plan[0])}.`);
+  }, 500);
   // Sayfa kapanırsa koşu kaybolmasın
   function keep() {
     savedAt = Date.now();
-    try { state ? localStorage.setItem(KEY, JSON.stringify({ meters, ms: banked + (state === 1 ? Date.now() - since : 0), segments })) : localStorage.removeItem(KEY); } catch (e) {}
+    try { state ? localStorage.setItem(KEY, JSON.stringify({ meters, ms: banked + (state === 1 ? Date.now() - since : 0), segments, laps, plan })) : localStorage.removeItem(KEY); } catch (e) {}
   }
   try {
     const o = JSON.parse(localStorage.getItem(KEY));
-    if (o) { state = 2; meters = o.meters; banked = o.ms; segments = o.segments; }
+    if (o) { state = 2; meters = o.meters; banked = o.ms; segments = o.segments; laps = o.laps || []; plan = o.plan || plan; cue = phase(); }
   } catch (e) {}
 
   async function awake(on) { // koşarken ekran kapanmasın
@@ -46,12 +59,14 @@
     const d = last ? dist(last, p) : 0;
     if (last && d < 4) return; // dururken titreyen konumu sayma
     const before = Math.floor(meters / 1000);
-    meters += d; last = p; segments.at(-1).push(p);
+    const from = meters, at = (banked + now - since) / 1000;
+    meters += d; last = p;
+    while (d > 0 && meters >= 1000 * (laps.length + 1)) laps.push(Math.round((lastAt + (at - lastAt) * (1000 * (laps.length + 1) - from) / d) * 10) / 10);
+    lastAt = at; segments.at(-1).push(p);
     const n = Math.floor(meters / 1000);
     if (n > before) {
       const pace = Math.floor(seconds() / (meters / 1000));
-      window.chime?.();
-      setTimeout(() => say(`${n} kilometre. Tempo ${Math.floor(pace / 60)} dakika ${pace % 60} saniye.`), 700);
+      announce(`${n} kilometre. Tempo ${Math.floor(pace / 60)} dakika ${pace % 60} saniye.`);
     }
     if (now - savedAt > 5000) keep();
   }
@@ -76,13 +91,14 @@
   };
   function poll(seg, pt) {
     const n = segments.slice(seg).map((s, i) => i ? s : s.slice(pt));
-    return JSON.stringify({ st: state, sec: seconds(), m: meters, si: seg, n, ...(here ? { here } : {}) });
+    return JSON.stringify({ st: state, sec: seconds(), m: meters, si: seg, n, k: laps, p: plan, ...(here ? { here } : {}) });
   }
   window.BoyzNative = {
     web: true,
     get: k => localStorage.getItem(k) ?? 'null',
     put: (k, v) => localStorage.setItem(k, v),
     poll,
+    plan(run, walk, reps) { if (state === 0) plan = run > 0 && walk > 0 ? [run, walk, reps] : [0, 0, 0]; },
     toggle() {
       window.readySound?.();
       if (state === 1) { banked += Date.now() - since; state = 2; awake(false); keep(); return 'ok'; }
@@ -95,7 +111,7 @@
     finish(seg, pt) {
       if (state === 1) { banked += Date.now() - since; state = 2; }
       const r = poll(seg, pt);
-      state = meters = banked = 0; segments = []; last = null;
+      state = meters = banked = 0; segments = []; laps = []; plan = [0, 0, 0]; cue = -1; last = null;
       awake(false); keep();
       return r;
     },

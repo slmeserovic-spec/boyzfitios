@@ -12,6 +12,8 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         var meters: Double
         var seconds: Double
         var segments: [[[Double]]]
+        var laps: [Double]?
+        var plan: [Int]?
     }
 
     private let gps = CLLocationManager()
@@ -25,6 +27,12 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
     private var last: CLLocation?
     private var here: CLLocation?
     private var savedAt = Date.distantPast
+    private var laps: [Double] = [] // her kilometrenin tamamlandığı saniye
+    private var lastAt = 0.0
+    private var plan = [0, 0, 0] // koş, yürü (saniye), tekrar; tekrar 0 ise serbest koşu
+    private var cue = -1
+    private var ticker: Timer?
+    private var speaking = 0
 
     override init() {
         super.init()
@@ -41,6 +49,9 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
             meters = s.meters
             banked = s.seconds
             segments = s.segments
+            laps = s.laps ?? []
+            if let p = s.plan, p.count == 3 { plan = p }
+            cue = phase()
         }
     }
 
@@ -75,10 +86,15 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
                 fresh.append(i == seg ? Array(segments[i].dropFirst(pt)) : segments[i])
             }
         }
-        var o: [String: Any] = ["st": state.rawValue, "sec": Int(elapsed), "m": meters, "si": seg, "n": fresh]
+        var o: [String: Any] = ["st": state.rawValue, "sec": Int(elapsed), "m": meters, "si": seg, "n": fresh,
+                                "k": laps.map { ($0 * 10).rounded() / 10 }, "p": plan]
         if let h = here { o["here"] = [h.coordinate.latitude, h.coordinate.longitude] }
         guard let d = try? JSONSerialization.data(withJSONObject: o) else { return "null" }
         return String(decoding: d, as: UTF8.self)
+    }
+
+    func setPlan(_ run: Int, _ walk: Int, _ reps: Int) {
+        if state == .ready { plan = run > 0 && walk > 0 ? [run, walk, reps] : [0, 0, 0] }
     }
 
     func toggle() -> String {
@@ -97,6 +113,7 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         gps.allowsBackgroundLocationUpdates = true // ekran kilitliyken de sürsün
         gps.showsBackgroundLocationIndicator = true
         gps.startUpdatingLocation()
+        startTicker()
         keep()
         return "ok"
     }
@@ -108,6 +125,9 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         meters = 0
         banked = 0
         segments = []
+        laps = []
+        plan = [0, 0, 0]
+        cue = -1
         last = nil
         keep()
         return result
@@ -116,6 +136,8 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
     private func pause() {
         banked = elapsed
         state = .paused
+        ticker?.invalidate()
+        ticker = nil
         gps.allowsBackgroundLocationUpdates = false
         keep()
     }
@@ -126,9 +148,47 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
             Store.remove("bf_live")
             return
         }
-        if let d = try? JSONEncoder().encode(Saved(meters: meters, seconds: elapsed, segments: segments)) {
+        if let d = try? JSONEncoder().encode(Saved(meters: meters, seconds: elapsed, segments: segments, laps: laps, plan: plan)) {
             Store.write("bf_live", d)
         }
+    }
+
+    // MARK: Aralıklı koşu
+
+    private func startTicker() {
+        guard plan[2] > 0 else { return }
+        ticker?.invalidate()
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.checkCue() }
+        RunLoop.main.add(t, forMode: .common)
+        ticker = t
+        checkCue()
+    }
+
+    /// Çift sayılar koş, tek sayılar yürü; sonuncusu bitiş. Plan yoksa -1.
+    private func phase() -> Int {
+        let run = plan[0], walk = plan[1], reps = plan[2]
+        guard reps > 0 else { return -1 }
+        let s = Int(elapsed), cycle = run + walk
+        if s >= reps * cycle - walk { return 2 * reps - 1 }
+        return 2 * (s / cycle) + (s % cycle >= run ? 1 : 0)
+    }
+
+    private func checkCue() {
+        let now = phase()
+        guard state == .running, now != cue else { return }
+        cue = now
+        if now == 2 * plan[2] - 1 {
+            announce("Aralıklar bitti. Eline sağlık.")
+        } else {
+            announce(now % 2 == 1 ? "Yürü. \(spoken(plan[1]))." : "Koş. \(spoken(plan[0])).")
+        }
+    }
+
+    private func spoken(_ s: Int) -> String {
+        var parts: [String] = []
+        if s >= 60 { parts.append("\(s / 60) dakika") }
+        if s % 60 > 0 { parts.append("\(s % 60) saniye") }
+        return parts.joined(separator: " ")
     }
 
     // MARK: GPS
@@ -156,30 +216,43 @@ final class Recorder: NSObject, CLLocationManagerDelegate, AVSpeechSynthesizerDe
         let step = last.map { l.distance(from: $0) } ?? 0
         if last != nil && step < 4 { return } // dururken titreyen konumu sayma
         let before = Int(meters / 1000)
+        let from = meters, at = elapsed
         meters += step
+        // Kilometrenin tam dolduğu anı iki konumun arasından bul
+        while step > 0, meters >= 1000 * Double(laps.count + 1) {
+            laps.append(lastAt + (at - lastAt) * (1000 * Double(laps.count + 1) - from) / step)
+        }
+        lastAt = at
         last = l
         segments[segments.count - 1].append([l.coordinate.latitude, l.coordinate.longitude])
         let n = Int(meters / 1000)
-        if n > before { announce(n, pace: Int(elapsed / (meters / 1000))) }
+        if n > before {
+            let pace = Int(elapsed / (meters / 1000))
+            announce("\(n) kilometre. Tempo \(pace / 60) dakika \(pace % 60) saniye.")
+        }
         if Date().timeIntervalSince(savedAt) > 10 { keep() }
     }
 
     // MARK: Kilometre sesi ve anons
 
-    private func announce(_ n: Int, pace: Int) {
+    private func announce(_ text: String) {
         let audio = AVAudioSession.sharedInstance()
         // Müzik kapanmaz, anons süresince kısılır
         try? audio.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
         try? audio.setActive(true)
         ding?.currentTime = 0
         ding?.play()
-        let u = AVSpeechUtterance(string: "\(n) kilometre. Tempo \(pace / 60) dakika \(pace % 60) saniye.")
+        let u = AVSpeechUtterance(string: text)
         u.voice = AVSpeechSynthesisVoice(language: "tr-TR")
         u.preUtteranceDelay = 0.7
+        speaking += 1
         voice.speak(u)
     }
 
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        speaking -= 1
+        guard speaking <= 0 else { return } // sırada başka anons var
+        speaking = 0
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
