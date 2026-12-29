@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="./ikon.svg">
+<title>BoyzFit</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./ikon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BoyzFit">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#15181b">
+<link rel="stylesheet" href="./leaflet.css">
+<script src="./leaflet.js"></script>
+<link rel="stylesheet" href="./fonts.css">
+<style>
+:root{--bg:#15181b;--raise:#252a2e;--fg:#f1f3f4;--mute:#9aa3aa;--line:#2a2f34;--accent:#df4a4e;--num:'Barlow Condensed',sans-serif}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;background:#d5d8db;color:#1c2024;font:15px Barlow,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px}
+.tools{display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:center}
+#phone{position:relative;width:min(376px,100%);height:clamp(660px,calc(100vh - 56px),820px);border-radius:42px;border:8px solid #0b0c0d;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);isolation:isolate}
+#phone button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+#phone button{transition:transform .22s cubic-bezier(.3,1.6,.5,1),background-color .18s,color .18s}
+#phone button:active{transform:scale(.94);transition-duration:.06s}
+#phone .item:active{transform:scale(.98);background:#1d2226}
+nav button svg{transition:transform .28s cubic-bezier(.3,1.7,.5,1)}
+nav button[aria-current=page] svg{transform:translateY(-1px) scale(1.12)}
+@keyframes gir{from{opacity:0;transform:translateY(12px)}}
+@keyframes yan{from{opacity:0;transform:translateX(18px)}}
+@keyframes bel{from{opacity:0;transform:scale(.9)}}
+@keyframes in{from{opacity:0;transform:translateY(-14px)}}
+@keyframes tur{35%{transform:scale(1.045)}}
+.enter .sheet>*,.enter .scroll>*,.enter .info>*{animation:gir .26s cubic-bezier(.2,.8,.3,1) backwards}
+.enter .scroll>:nth-child(2){animation-delay:.03s}.enter .scroll>:nth-child(3){animation-delay:.06s}.enter .scroll>:nth-child(n+4){animation-delay:.09s}
+.enter .back,.enter h1{animation:yan .22s ease-out}
+.enter .share{animation:bel .26s cubic-bezier(.2,.8,.3,1)}
+.track.done{animation:tur .55s ease-out}
+.track.done #lap{stroke:#ff8b8d}
+#toast{animation:in .24s cubic-bezier(.2,.8,.3,1)}
+.how[open] ol,.how[open] p{animation:gir .22s ease-out}
+.how summary svg{transition:transform .2s}
+button:focus-visible,input:focus-visible{outline:3px solid #6aa5ff;outline-offset:2px}
+.screen{flex:1;min-height:0;display:flex;flex-direction:column}
+.num{font-family:var(--num);font-weight:600;font-variant-numeric:tabular-nums;line-height:1}
+.lab{font-size:14px;color:var(--mute)}
+.map{flex:1;min-height:0;background:#1d2022;z-index:0}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.18) brightness(.9) contrast(.9)}
+.leaflet-container .leaflet-control-attribution{font-size:9px;background:#15181bcc;color:#c4cbd0}
+.leaflet-control-attribution a{color:inherit}
+.live .leaflet-bottom{bottom:22px}
+.logo{position:absolute;top:18px;left:20px;z-index:2;pointer-events:none}
+.logo svg{display:block;width:128px}
+.none{text-align:center;padding:32px 20px}.none img{width:220px}
+.sheet{position:relative;z-index:1;margin-top:-22px;padding:18px 20px 14px;background:var(--bg);border-radius:22px 22px 0 0}
+.track{position:relative}
+.track svg{display:block;width:100%}
+#lap{transition:stroke-dasharray 1s linear}
+.in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.in .num{font-size:68px}
+.in small{font:500 22px var(--num);color:var(--mute);margin-left:5px}
+.stats{display:flex;gap:10px;margin:14px 0 16px;text-align:center}
+.stats>div{flex:1}
+.stats .num{font-size:29px;margin-bottom:4px}
+.acts{display:flex;gap:12px;align-items:center;height:72px}
+#phone .go{flex:1;height:60px;border-radius:30px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-size:19px;font-weight:600}
+.go svg{width:26px;height:26px;fill:currentColor}
+#phone .go{transition:transform .22s cubic-bezier(.3,1.6,.5,1),flex .28s cubic-bezier(.2,.8,.3,1),height .28s,border-radius .28s}
+#phone .on .go{flex:0 0 72px;height:72px;border-radius:50%}
+.on .go span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.on .go svg{width:32px;height:32px}
+.end{display:none}
+#phone .on .end{animation:bel .28s ease-out;display:block;flex:1;height:56px;border-radius:28px;background:var(--raise);font-size:17px;font-weight:600}
+nav{display:flex;border-top:1px solid var(--line);padding:2px 8px 8px}
+#phone nav button{flex:1;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:var(--mute)}
+#phone nav button[aria-current=page]{color:var(--fg);font-weight:600}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+h1{font-size:25px;font-weight:600;padding:22px 20px 12px}
+.scroll{flex:1;overflow:auto;scrollbar-width:none}
+.empty{padding:8px 20px;color:var(--mute);line-height:1.5}
+#phone .item{display:flex;align-items:center;gap:14px;width:100%;padding:12px 20px;text-align:left;border-bottom:1px solid var(--line)}
+.thumb{flex:none;width:60px;height:60px;background:#1f2428;border-radius:12px;color:var(--accent)}
+.item .num{font-size:31px;margin-bottom:3px}
+#phone .back{min-height:52px;padding:0 14px;display:flex;align-items:center;gap:6px}
+.info{padding:18px 20px 10px}
+.info .big{font-size:74px;margin:4px 0 0}
+.info .stats{text-align:left;margin-bottom:8px}
+#phone .cta{flex:1;min-height:52px;border-radius:26px;background:var(--accent);color:#fff;font-size:17px;font-weight:600}
+.share{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:0 20px 16px}
+.share canvas{flex:1;min-height:0;width:100%;object-fit:contain;border-radius:16px;background:repeating-conic-gradient(#343b41 0 25%,#2b3136 0 50%) 0 0/24px 24px}
+.share p{text-align:center}
+#phone .share .cta{flex:none;width:100%}
+.del{display:flex;align-items:center;gap:10px;min-height:52px}
+.del span{flex:1}
+#phone .del button:not(.cta){min-height:48px;padding:0 16px;border-radius:24px;background:var(--raise);font-weight:600}
+#phone .del .yes{background:var(--accent);color:#fff}
+.pro{padding:0 20px 20px}
+.avg{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.avg .num{font-size:74px}.avg small{font:500 22px var(--num);color:var(--mute);margin-left:5px}
+.sex{padding:2px 0 16px;border-bottom:1px solid var(--line);font-size:17px}
+.sex div{display:flex;gap:4px;margin-top:10px;padding:4px;border-radius:28px;background:#1f2428}
+#phone .sex button{flex:1;min-height:48px;border-radius:24px;font-size:16px;color:var(--mute)}
+#phone .sex button[aria-pressed=true]{background:#3a4147;color:var(--fg);font-weight:600}
+.dial{padding:14px 0 12px;border-bottom:1px solid var(--line)}
+.dial .r{display:flex;align-items:baseline;justify-content:space-between;font-size:17px}
+.dial .num{font-size:40px}.dial small{font:500 18px var(--num);color:var(--mute);margin-left:4px}
+.dial .c{display:flex;align-items:center;gap:12px;margin-top:6px}
+#phone .dial button{flex:none;width:48px;height:48px;border-radius:50%;background:var(--raise);display:grid;place-items:center}
+.dial input{flex:1;min-width:0;height:48px;margin:0;background:none;appearance:none;-webkit-appearance:none;cursor:pointer;--t:linear-gradient(var(--accent),var(--accent)) 0/var(--p) 100% no-repeat #2b3136}
+.dial input::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:var(--t)}
+.dial input::-moz-range-track{height:10px;border-radius:5px;background:var(--t)}
+.dial input::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-8px;border-radius:50%;background:#f1f3f4}
+.dial input::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:#f1f3f4}
+.sw{display:flex;align-items:center;justify-content:space-between;min-height:60px;font-size:17px;border-bottom:1px solid var(--line);cursor:pointer}
+.sw input{appearance:none;-webkit-appearance:none;width:52px;height:32px;margin:0;border-radius:16px;background:#3a4147;cursor:pointer;transition:background .2s;position:relative}
+.sw input::after{content:'';position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#f1f3f4;transition:transform .22s cubic-bezier(.3,1.4,.5,1)}
+.sw input:checked{background:var(--accent)}.sw input:checked::after{transform:translateX(20px)}
+.how summary{min-height:56px;display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:600;cursor:pointer;list-style:none}
+.how summary::-webkit-details-marker{display:none}
+.how[open] summary svg{transform:rotate(180deg)}
+.how ol{padding:0}
+.how li{margin:0 0 16px 20px;line-height:1.45}.how li b{font-weight:600}
+.how .calc{display:block;margin-top:5px;font:500 18px/1.35 var(--num);color:#f0989a}
+.how #c0{margin-bottom:14px}
+.how p{color:var(--mute);line-height:1.5}
+#toast{position:absolute;left:20px;right:20px;top:66px;background:#f1f3f4;color:#15181b;border-radius:12px;padding:12px;text-align:center;font-weight:500;z-index:5}
+#toast.low{top:auto;bottom:80px}
+[hidden]{display:none!important}
+/* Android uygulamasının içinde */
+.app{padding:0;background:var(--bg);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.app .tools{display:none}
+.app #phone{width:100%;height:100vh;height:100dvh;border:0;border-radius:0}
+.app nav{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+.two{display:flex;gap:10px}#phone .two .cta{flex:1;width:auto}#phone .two .alt{background:var(--raise)}
+@media(prefers-reduced-motion:reduce){*,#phone *{animation:none!important;transition:none!important}#phone button:active{transform:none;opacity:.7}}
+</style>
+</head>
+<body>
+<script src="./gps.js"></script>
+<div class="tools">
+  <label><input type="checkbox" id="fast" checked> Hızlı simülasyon (1 sn = 1 dk)</label>
+  <label><input type="checkbox" id="demo" checked> Örnek koşuları göster</label>
+</div>
+<div id="phone"><div id="view" class="screen"></div><nav id="nav"></nav><div id="toast" role="status" hidden></div></div>
+<script>
+const $=s=>document.querySelector(s);
+// logo/make-logo.js çıktısı
+const WORD='M-255.5 -73.7L-247.2 -69L-239 -64.5L-230.7 -60.1L-222.5 -55.9L-214.2 -51.9L-206 -47.9L-197.7 -44.2L-189.5 -40.6L-181.3 -37.1L-173.8 -25.3L-166.4 -13.9L-166.4 18.4L-174.9 28.8L-166.4 43.2L-166.4 75.5L-173.8 83.4L-181.3 91.6L-188.8 90.9L-196.4 90.2L-204 89.4L-211.5 88.6L-219.1 87.8L-226.7 86.9L-234.3 86L-234.3 -26.5L-241.3 -41.6L-248.4 -57.4ZM-210.9 -22.5L-203.9 -19.7L-196.8 -17L-189.7 -14.4L-189.7 11.9L-196.8 9.8L-203.9 7.6L-210.9 5.3ZM-210.9 33.1L-203.9 34.9L-196.8 36.6L-189.7 38.2L-189.7 64.5L-196.8 63.3L-203.9 62.1L-210.9 60.9ZM-143.1 -23.1L-135.5 -20.7L-127.8 -18.5L-120.2 -16.3L-112.6 -14.3L-104.9 -12.4L-97.5 -3.2L-90.1 5.8L-90.1 82.9L-97.5 90L-104.9 97.2L-112.6 96.8L-120.2 96.3L-127.8 95.8L-135.5 95.3L-143.1 94.8L-150.5 85.8L-157.9 76.6L-157.9 -11.1L-150.5 -17.2ZM-134.6 12L-127.2 4.6L-120.8 6.1L-113.4 16.6L-113.4 65.6L-120.8 73.7L-127.2 73L-134.6 62.9ZM-81.6 -7.5L-73.5 -6.1L-65.4 -4.8L-57.2 -3.7L-51.9 14.4L-46.6 32.2L-41.3 15.3L-36 -1.5L-27.9 -0.9L-19.8 -0.4L-11.7 -0.2L-19.4 19.6L-27.2 39.4L-35 59.3L-35 99.7L-42.8 99.5L-50.5 99.3L-58.3 99.1L-58.3 57.9L-66.1 36.6L-73.8 14.8ZM-3.2 0L4.8 0L12.7 -0.2L20.7 -0.5L28.6 -0.9L36.6 -1.5L44.5 -2.2L52.5 -3.1L60.4 -4.1L60.4 18.6L53.4 30.8L46.4 42.8L39.4 54.6L32.4 66.2L25.4 77.7L32.4 77.5L39.4 77.3L46.4 77L53.4 76.7L60.4 76.4L60.4 99.1L52.5 99.3L44.5 99.5L36.6 99.7L28.6 99.8L20.7 99.9L12.7 100L4.8 100L-3.2 100L-3.2 78L3.8 66.8L10.8 55.5L17.8 44.2L24.8 32.7L31.8 21.1L24.8 21.4L17.8 21.7L10.8 21.9L3.8 22L-3.2 22ZM68.9 -5.4L76.6 -6.6L84.3 -8L92 -9.6L99.6 -11.2L107.3 -13L115 -14.9L122.7 -17L130.4 -19.2L121.9 6.9L114.5 8.6L107.1 10.2L99.6 11.6L92.2 13L92.2 34.4L99.1 33.4L106 32.3L112.9 31.2L119.8 29.9L112.4 53.5L105.6 54.3L98.9 55.2L92.2 55.9L92.2 97.8L84.4 98.2L76.7 98.5L68.9 98.8ZM136.7 -21.1L144.5 -23.6L152.3 -26.2L160.1 -28.9L160.1 93.5L152.3 94.1L144.5 94.7L136.7 95.2ZM168.5 -32.1L176.4 -35.2L184.3 -38.4L192.2 -41.8L200.1 -45.3L208 -48.9L216 -52.7L223.9 -56.6L231.8 -60.7L239.7 -64.9L247.6 -69.2L255.5 -73.7L248.4 -57.4L241.3 -41.6L234.3 -26.5L227.2 -23.5L220.1 -20.6L213.1 -17.8L213.1 88.4L205.3 89.2L197.5 90L189.7 90.8L189.7 -11.7L182.7 -9.3L175.6 -6.9L168.5 -4.6Z';
+const START=[41.1826,28.9700],two=n=>String(n).padStart(2,'0');
+const N=window.BoyzNative; // yalnızca Android uygulamasında var
+if(N){document.body.classList.add('app');$('#demo').checked=$('#fast').checked=false}
+const load=(k,d)=>{try{return JSON.parse(N?N.get(k):localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{const j=JSON.stringify(v);N?N.put(k,j):localStorage.setItem(k,j)}catch(e){}};
+const prefs=load('bf_prefs',{kilo:70,boy:175,yas:20});
+// Süre, mesafe ve tempo MainActivity.kt ile aynı; kalori hesabı burada yenilendi, Android'e aktarılacak
+const clock=s=>`${Math.floor(s/3600)}:${two(Math.floor(s/60)%60)}:${two(s%60)}`;
+const km=m=>(m/1000).toFixed(2).replace('.',',');
+const pace=(s,m)=>{if(m<=20)return '–:––';const p=Math.floor(s/(m/1000));return `${Math.floor(p/60)}:${two(p%60)}`};
+const CINS={e:['Erkek',5],k:['Kadın',-161],'':['Belirtme',-78]};
+// 6 km/sa altı yürüyüş (÷35), 8 km/sa üstü koşu (÷17,5), arası kademeli
+const burn=(s,m)=>{const raw=10*prefs.kilo+6.25*prefs.boy-5*prefs.yas+CINS[prefs.cins||''][1],bmr=Math.max(800,raw),v=m/(s/60),
+  t=Math.min(1,Math.max(0,(v-100)/(400/3-100))),div=35/(1+t);return{raw,bmr,v,div,met:1+v/div}};
+const kcal=(s,m)=>{if(s<=0)return 0;const b=burn(s,m);return Math.floor(b.bmr/24*b.met*s/3600)};
+const day=t=>new Date(t).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
+const fresh=()=>({state:0,sec:0,m:0,pos:START,head:Math.random()*6,segs:[]});
+function step(r,v=2.6,rnd=Math.random){r.head+=.0035+(rnd()-.5)*.09;const d=v/111320;
+  r.pos=[r.pos[0]+Math.cos(r.head)*d,r.pos[1]+Math.sin(r.head)*d/.7526];r.m+=v;r.sec++;r.segs.at(-1).push(r.pos)}
+const samples=[[1935,2.71,2],[2710,2.55,5],[1290,2.92,8],[3480,2.48,12]].map(([sec,v,ago],n)=>{
+  let s=n*7919+7;const rnd=()=>(s=s*16807%2147483647)/2147483647,r=fresh();r.head=n*1.7;r.segs=[[r.pos]];while(r.sec<sec)step(r,v,rnd);
+  return{date:Date.now()-ago*864e5,sec,m:r.m,kcal:kcal(sec,r.m),route:r.segs,demo:true}});
+const runs=()=>[...load('bf_runs',[]),...($('#demo').checked?samples:[])].sort((a,b)=>b.date-a.date);
+let live=fresh(),screen='run',sel=null,share=false,lastKey='',map=null,line=null,me=null,lastLap=0;
+const NAV=[['run','Koşu','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'],['hist','Koşularım','<path d="M5 6h14M5 12h14M5 18h9"/>'],['prof','Profil','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>']];
+const OVAL='M150 11H234A64 64 0 0 1 234 139H76A64 64 0 0 1 76 11Z';
+const stat=(v,l,id='')=>`<div><div class="num" id="${id}">${v}</div><div class="lab">${l}</div></div>`;
+const runView=()=>`<div class="logo"><svg viewBox="-262 -78 524 182" role="img" aria-label="BoyzFit"><path d="${WORD}" fill="#f6f4f1" fill-rule="evenodd"/></svg></div><div class="map live"></div><div class="sheet">
+  <div class="track"><svg viewBox="0 0 310 150" aria-hidden="true"><path d="${OVAL}" fill="none" stroke="#2b3136" stroke-width="16"/><path id="lap" d="${OVAL}" pathLength="100" fill="none" stroke="var(--accent)" stroke-width="16" stroke-dasharray="0 101"/><path d="M150 3V19" stroke="#f1f3f4" stroke-width="3"/></svg>
+  <div class="in"><div><span class="num" id="km"></span><small>km</small></div><div class="lab" id="lapText"></div></div></div>
+  <div class="stats">${stat('','Süre','time')}${stat('','Tempo /km','pace')}${stat('','Kalori','kcal')}</div>
+  <div class="acts" id="acts"><button class="end" data-a="end">Koşuyu bitir</button><button class="go" data-a="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="goIcon"/></svg><span id="goText"></span></button></div></div>`;
+function thumb(route){const all=route.flat(),every=Math.max(1,Math.floor(all.length/120)),p=all.filter((_,i)=>i%every===0);
+  if(p.length<2)return '<svg class="thumb" viewBox="0 0 60 60" aria-hidden="true"></svg>';
+  const x=p.map(q=>q[1]*.7526),y=p.map(q=>-q[0]),a=Math.min(...x),b=Math.min(...y),w=Math.max(...x)-a,h=Math.max(...y)-b,k=42/(Math.max(w,h)||1);
+  return `<svg class="thumb" viewBox="0 0 60 60" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" points="${p.map((_,i)=>`${30+(x[i]-a-w/2)*k},${30+(y[i]-b-h/2)*k}`).join(' ')}"/></svg>`}
+const histView=()=>`<h1>Koşularım</h1><div class="scroll">${runs().map((r,i)=>`<button class="item" data-r="${i}">${thumb(r.route)}<span><div class="num">${km(r.m)} km</div><div class="lab">${day(r.date)}, ${Math.floor(r.sec/60)} dk</div></span></button>`).join('')||'<div class="none"><img src="./logo.svg" alt=""><p class="empty">Henüz koşu yok. 15 dakikayı geçen koşuların burada görünür.</p></div>'}</div>`;
+const detView=r=>`<button class="back" data-a="back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Koşularım</button><div class="map"></div><div class="info"><div class="lab">${day(r.date)}</div><div class="in-line"><span class="num big">${km(r.m)}</span> <span class="lab">km</span></div><div class="stats">${stat(clock(r.sec),'Süre')}${stat(pace(r.sec,r.m),'Tempo /km')}${stat(r.kcal,'Kalori')}</div><div class="del" id="del"><button class="cta" data-a="share">Paylaşım görseli</button><button data-a="ask">Sil</button></div></div>`;
+const shareView=()=>`<button class="back" data-a="back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Koşularım</button><div class="share"><canvas id="png" width="1080" height="1350" role="img" aria-label="Paylaşım görseli ön izlemesi"></canvas><p class="lab">Kareli alan saydam, görselde çıkmaz</p>${N?.web?'<button class="cta" data-a="send">Paylaş veya kaydet</button>':N?'<div class="two"><button class="cta alt" data-a="png">Galeriye kaydet</button><button class="cta" data-a="send">Paylaş</button></div>':'<button class="cta" data-a="png">PNG olarak indir</button>'}</div>`;
+// Saydam zeminli paylaşım görseli, 1080 × 1350
+async function drawShare(cv,r){
+  const face='"Barlow Condensed"';
+  await Promise.all(['500 60px ','600 60px '].map(x=>document.fonts.load(x+face,'BoyzFit Süre Tempo Kalori 0123456789'))).catch(()=>{});
+  const c=cv.getContext('2d'),W=cv.width;c.clearRect(0,0,W,cv.height);
+  c.shadowColor='rgba(0,0,0,.45)';c.shadowBlur=18;c.shadowOffsetY=3; // açık fotoğraflarda da okunsun
+  const all=r.route.flat(),k0=Math.cos((all[0]||START)[0]*Math.PI/180),X=p=>p[1]*k0,Y=p=>-p[0];
+  let a=Infinity,b=Infinity,x2=-Infinity,y2=-Infinity;for(const p of all){a=Math.min(a,X(p));x2=Math.max(x2,X(p));b=Math.min(b,Y(p));y2=Math.max(y2,Y(p))}
+  const k=Math.min(800/((x2-a)||1e-9),580/((y2-b)||1e-9)),P=p=>[W/2+(X(p)-(a+x2)/2)*k,370+(Y(p)-(b+y2)/2)*k];
+  if(all.length>1){c.strokeStyle='#df4a4e';c.lineWidth=20;c.lineCap=c.lineJoin='round';c.beginPath();
+  r.route.forEach(seg=>seg.forEach((p,i)=>i?c.lineTo(...P(p)):c.moveTo(...P(p))));c.stroke()}
+  c.textAlign='center';c.fillStyle='#fff';
+  const t=(str,x,y,size,w=600)=>{c.font=`${w} ${size}px ${face}, sans-serif`;c.fillText(str,x,y)};
+  t(km(r.m)+' km',W/2,945,230);
+  [[clock(r.sec),'Süre'],[pace(r.sec,r.m),'Tempo /km'],[r.kcal+' kcal','Kalori']].forEach(([v,l],i)=>{const x=W/2+(i-1)*325;t(v,x,1095,92);t(l,x,1150,44,500)});
+  c.save();c.translate(W/2,1258);c.scale(.7,.7);c.fill(new Path2D(WORD),'evenodd');c.restore()}
+const DIAL=[['kilo','Kilo','kg',30,200],['boy','Boy','cm',120,220],['yas','Yaş','',10,90]];
+const n1=(x,d=0)=>x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sgn=(d,l)=>`<button data-d="${d}" aria-label="${l}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14${d>0?'M12 5v14':''}"/></svg></button>`;
+const profView=()=>`<h1>Profil</h1><div class="scroll pro"><div class="avg"><div class="lab">Koşu başına ortalama</div><span class="num" id="avg"></span><small>kcal</small><div class="lab" id="avgN"></div></div><div class="sex" role="group" aria-label="Cinsiyet">Cinsiyet<div>${Object.entries(CINS).map(([k,[l]])=>`<button data-c="${k}">${l}</button>`).join('')}</div></div>
+  ${DIAL.map(([k,l,u,a,b])=>`<div class="dial" data-k="${k}"><div class="r"><span>${l}</span><span><span class="num"></span><small>${u}</small></span></div><div class="c">${sgn(-1,l+' azalt')}<input type="range" min="${a}" max="${b}" aria-label="${l}">${sgn(1,l+' artır')}</div></div>`).join('')}
+  <label class="sw">Dokunma sesleri<input type="checkbox" role="switch" data-snd ${prefs.ses===false?'':'checked'}></label>
+  <details class="how"><summary>Nasıl hesaplıyoruz?<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p id="c0"></p><ol>
+  <li><b>Dinlenirken yaktığın.</b> Cinsiyet, kilo, boy ve yaşından günlük temel enerjin bulunur.<span class="calc" id="c1"></span></li>
+  <li><b>Koşunun zorluğu.</b> Hızın, dinlenmenin kaç katı enerji harcadığını belirler.<span class="calc" id="c2"></span></li>
+  <li><b>Süreyle çarpım.</b> Saatlik temel enerji, zorluk ve süre çarpılır.<span class="calc" id="c3"></span></li></ol>
+  <p>Sonuç tahmindir. Yokuş, rüzgâr ve nabız hesaba katılmaz.</p></details></div>`;
+function profUpdate(){
+  document.querySelectorAll('.dial').forEach(d=>{const i=d.querySelector('input'),v=prefs[d.dataset.k];i.value=v;d.querySelector('.num').textContent=v;
+    i.style.setProperty('--p',`calc(13px + (100% - 26px)*${(i.value-i.min)/(i.max-i.min)})`)});
+  document.querySelectorAll('.sex button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===(prefs.cins||'')));
+  // Kendi koşuların varsa yalnızca onlar, yoksa örnekler; güncel profille hesaplanır
+  const all=runs(),own=all.filter(x=>!x.demo),use=own.length?own:all;
+  $('#avg').textContent=use.length?Math.round(use.reduce((t,x)=>t+kcal(x.sec,x.m),0)/use.length):'–';
+  $('#avgN').textContent=own.length?`${own.length} koşunun ortalaması`:use.length?'Örnek koşulardan hesaplandı':'İlk koşundan sonra burada görünür';
+  const r=use[0],b=burn(r?r.sec:1,r?r.m:0),o=CINS[prefs.cins||''][1];
+  $('#c0').textContent=r?`Son koşunla örnek: ${km(r.m)} km, ${clock(r.sec)}`:'İlk koşundan sonra hesabı kendi sayılarınla göreceksin.';
+  $('#c1').textContent=`10 × ${prefs.kilo} + 6,25 × ${prefs.boy} − 5 × ${prefs.yas} ${o<0?'−':'+'} ${Math.abs(o)} ${b.raw<800?'(sonuç düşük, en az 800 alınır)':'= '+n1(b.bmr)+' kcal/gün'}`;
+  $('#c2').textContent=r?`1 + ${n1(b.v)} m/dk ÷ ${n1(b.div,1)} = ${n1(b.met,1)} kat`:'';
+  $('#c3').textContent=r?`${n1(b.bmr)} ÷ 24 × ${n1(b.met,1)} × ${n1(r.sec/3600,2)} saat ≈ ${kcal(r.sec,r.m)} kcal`:''}
+function setPref(k,v){const d=DIAL.find(x=>x[0]===k);prefs[k]=Math.min(d[4],Math.max(d[3],v));save('bf_prefs',prefs);profUpdate()}
+function render(){
+  if(map)map.remove();map=me=null;
+  const key=[screen,sel&&sel.date,share].join();$('#view').classList.remove('enter');if(key!==lastKey){void $('#view').offsetWidth;$('#view').classList.add('enter')}lastKey=key;
+  $('#view').innerHTML=screen==='run'?runView():screen==='prof'?profView():sel?(share?shareView():detView(sel)):histView();
+  $('#nav').innerHTML=NAV.map(([k,l,p])=>`<button data-n="${k}" ${k===screen?'aria-current="page"':''}><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('');
+  if(screen==='prof')profUpdate();
+  if($('#png'))drawShare($('#png'),sel);
+  const box=$('.map');if(!box)return;
+  map=L.map(box,{zoomControl:false}).setView(live.pos,16);map.attributionControl.setPrefix(false);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  line=L.polyline(sel?sel.route:live.segs,{color:'#e8575b',weight:5}).addTo(map);
+  if(sel&&sel.route.flat().length)map.fitBounds(line.getBounds(),{padding:[24,24],animate:false});
+  else{me=L.circleMarker(live.pos,{radius:8,color:'#fff',weight:3,fillColor:'#df4a4e',fillOpacity:1}).addTo(map);update()}}
+function update(){if(screen!=='run')return;
+  const lap=live.m%1000,p=$('#lap');
+  p.style.transition=lap<lastLap?'none':'';lastLap=lap;
+  p.style.strokeDasharray=live.m?`${lap/10} 101`:'0 101';
+  $('#km').textContent=km(live.m);$('#time').textContent=clock(live.sec);$('#pace').textContent=pace(live.sec,live.m);$('#kcal').textContent=kcal(live.sec,live.m);
+  $('#lapText').textContent=live.state?`${Math.floor(live.m/1000)+1}. tur, ${Math.floor(lap)} m`:N&&!live.fix?'Konum aranıyor':'Her kilometre bir tur';
+  $('#acts').className='acts'+(live.state?' on':'');
+  $('#goText').textContent=['Başlat','Durdur','Devam'][live.state];
+  $('#goIcon').setAttribute('d',live.state===1?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4l14 8-14 8z');
+  line.setLatLngs(live.segs);me.setLatLng(live.pos);if(N)me.setStyle({opacity:live.fix?1:0,fillOpacity:live.fix?1:0});map.panTo(live.pos,{animate:false})}
+function lapDone(){const t=$('.track');if(!t)return;t.classList.remove('done');void t.offsetWidth;t.classList.add('done');setTimeout(()=>t.classList.remove('done'),700)}
+let tt;function toast(s){const t=$('#toast');t.textContent=s;t.className=screen==='run'||share?'':'low';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)}
+const go=n=>{screen=n;sel=null;share=false;render()};
+// Kilometre sesi: tarayıcı sese ancak bir dokunuştan sonra izin verir, o yüzden Başlat'ta hazırlanır
+let audio=null;
+function readySound(){try{audio??=new AudioContext();audio.resume()}catch(e){}}
+function note(hz,at,len,vol,end=hz,type='sine'){if(!audio)return;const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+at;
+  o.type=type;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+len);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0005,t+len);
+  o.connect(g).connect(audio.destination);o.start(t);o.stop(t+len+.02)}
+function chime(){note(784,0,.45,.35,784,'triangle');note(1175,.14,.45,.35,1175,'triangle')}
+// Dokunma sesleri: kısa, pes ve kilometre sesinden çok daha kısık
+const SND={
+  tap(){note(330,0,.07,.09,220)},
+  tab(){note(440,0,.08,.08,330)},
+  tick(){note(520,0,.025,.035,460)},
+  start(){note(392,0,.16,.12);note(587,.09,.24,.12)},
+  pause(){note(494,0,.14,.1);note(370,.08,.22,.1)},
+  save(){note(392,0,.18,.11);note(494,.09,.18,.11);note(587,.18,.34,.11)},
+  del(){note(262,0,.2,.12,150)}};
+const play=k=>{if(prefs.ses===false)return;readySound();SND[k]()};
+let lastTick=0;const tick=()=>{const t=performance.now();if(t-lastTick>45){lastTick=t;play('tick')}};
+const pngName=r=>`boyzfit-${new Date(r.date).toLocaleDateString('sv')}-${(r.m/1000).toFixed(2)}km.png`;
+const cursor=()=>[Math.max(0,live.segs.length-1),live.segs.at(-1)?.length||0];
+function take(r){live.state=r.st;live.sec=r.sec;live.m=r.m;r.n.forEach((pts,i)=>{const at=r.si+i;while(live.segs.length<=at)live.segs.push([]);live.segs[at].push(...pts)});
+  live.pos=r.here||live.segs.flat().at(-1)||live.pos;live.fix=!!r.here}
+function sync(){const k=Math.floor(live.m/1000);take(JSON.parse(N.poll(...cursor())));const n=Math.floor(live.m/1000);
+  if(n>k&&live.state)lapDone(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);update()}
+window.goBack=()=>{if(sel||screen!=='run'){go(sel?'hist':'run');return true}return false};
+const ACT={
+  go(){if(N){const r=N.toggle();if(r!=='ok'){toast('Kesin konum izni ver, sonra tekrar bas');return}sync();play(live.state===1?'start':'pause');return}
+    readySound();play(live.state===1?'pause':'start');if(live.state===1)live.state=2;else{live.segs.push([live.pos]);live.state=1}update()},
+  end(){if(N)take(JSON.parse(N.finish(...cursor())));const ok=live.sec>=900;play(ok?'save':'tap');
+    if(ok)save('bf_runs',[...load('bf_runs',[]),{date:Date.now(),sec:live.sec,m:live.m,kcal:kcal(live.sec,live.m),route:live.segs}]);
+    live=fresh();lastLap=0;go(ok?'hist':'run');
+    if(ok){sel=runs().find(r=>!r.demo);share=true;render()}toast(ok?'Koşu kaydedildi':'15 dakika dolmadı, kaydedilmedi')},
+  back(){go('hist')},
+  share(){share=true;render()},
+  send(){N.share($('#png').toDataURL('image/png'),pngName(sel))},
+  png(){const r=sel;if(N){toast(N.savePng($('#png').toDataURL('image/png'),pngName(r))?'Galeriye kaydedildi':'Kaydedilemedi');return}$('#png').toBlob(b=>{const u=URL.createObjectURL(b),a=document.createElement('a');
+    a.href=u;a.download=pngName(r);a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)},'image/png')},
+  ask(){$('#del').innerHTML=sel.demo?'<span class="lab">Bu bir örnek koşu, silinemez.</span>':'<span>Silinsin mi?</span><button data-a="keep">Vazgeç</button><button class="yes" data-a="del">Sil</button>'},
+  keep(){render()},
+  del(){play('del');save('bf_runs',load('bf_runs',[]).filter(r=>r.date!==sel.date));go('hist');toast('Koşu silindi')}};
+$('#phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.n)play('tab');else if(!['go','end','del'].includes(d.a))play('tap');
+  if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d)}else if(d.n)go(d.n);else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
+$('#phone').addEventListener('input',e=>{const d=e.target.closest('.dial');if(d&&prefs[d.dataset.k]!==+e.target.value){setPref(d.dataset.k,+e.target.value);tick()}
+  if('snd' in e.target.dataset){prefs.ses=e.target.checked;save('bf_prefs',prefs);play('tap')}});
+$('#demo').onchange=()=>{if(screen==='hist')go('hist');if(screen==='prof')profUpdate()};
+if(N){take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>document.hidden||sync())}
+else setInterval(()=>{if(live.state!==1)return;const k=Math.floor(live.m/1000);for(let i=$('#fast').checked?60:1;i--;)step(live);
+  const n=Math.floor(live.m/1000);if(n>k)lapDone(),chime(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);update()},1000);
+render();
+</script>
+</body>
+</html>

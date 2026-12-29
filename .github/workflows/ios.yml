@@ -1,0 +1,46 @@
+name: iPhone uygulamasi
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: IPA derle (imzasiz, Sideloadly imzalar)
+        run: |
+          xcodebuild -project BoyzFit.xcodeproj -scheme BoyzFit -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/BoyzFit.app Payload/
+          test -f Payload/BoyzFit.app/www/index.html
+          zip -qry BoyzFit.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: BoyzFit-ipa, path: ios/BoyzFit.ipa, if-no-files-found: error }
+  deneme:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - name: Sanal iPhone'da ac, sahte rotada kos, ekran goruntusu al
+        run: |
+          xcodebuild -project BoyzFit.xcodeproj -scheme BoyzFit -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build
+          ID=$(xcrun simctl list devices available | grep -m1 -E 'iPhone [0-9]+' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$ID" -b
+          xcrun simctl install "$ID" sim/Build/Products/Debug-iphonesimulator/BoyzFit.app
+          xcrun simctl privacy "$ID" grant location com.kisisel.boyzfit
+          xcrun simctl location "$ID" start --speed=20 --interval=1 41.1826,28.9700 41.2100,28.9900
+          xcrun simctl launch "$ID" com.kisisel.boyzfit -deneme
+          sleep 40; xcrun simctl io "$ID" screenshot 1-kosu.png
+          xcrun simctl launch "$ID" com.apple.mobilesafari; sleep 45
+          xcrun simctl launch "$ID" com.kisisel.boyzfit; sleep 5
+          xcrun simctl io "$ID" screenshot 2-arka-plandan-donus.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ekran-goruntuleri, path: ios/*.png }

@@ -1,0 +1,5 @@
+ios/build/
+ios/sim/
+ios/Payload/
+ios/*.xcodeproj/
+ios/BoyzFit/Info.plist
