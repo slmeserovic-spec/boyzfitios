@@ -117,6 +117,24 @@ h1{font-size:25px;font-weight:600;padding:22px 20px 12px}
 .how .calc{display:block;margin-top:5px;font:500 18px/1.35 var(--num);color:#f0989a}
 .how #c0{margin-bottom:14px}
 .how p{color:var(--mute);line-height:1.5}
+.hero{background:radial-gradient(circle at 50% 62%,#3a4349,#22282d 68%);border-radius:16px;overflow:hidden;padding-top:14px}
+.bull{display:block;width:100%}.hero .bull{height:216px;transform-origin:50% 100%;animation:breathe 3.6s ease-in-out infinite}@keyframes breathe{50%{transform:scale(1.012,1.022)}}
+.herd .rib{display:none}.far{opacity:.55}
+.lvl{display:flex;align-items:baseline;gap:10px;margin:14px 0 10px}.lvl .num{font-size:36px}
+.bar{height:10px;border-radius:5px;background:#2b3136;overflow:hidden;margin-bottom:8px}.bar i{display:block;height:100%;border-radius:5px;background:var(--accent)}
+.week{margin:0 20px 8px;padding:14px 16px;background:#1f2428;border-radius:16px}
+.week .r{display:flex;justify-content:space-between;align-items:baseline;font-size:17px}.week .num{font-size:34px}.week small{font:500 18px var(--num);color:var(--mute);margin-left:4px}
+.dots{display:flex;justify-content:space-between;margin:10px 0 12px}.dots span{display:grid;justify-items:center;gap:5px;font-size:13px;color:var(--mute)}
+.dots i{width:32px;height:32px;border-radius:50%;background:#2f363c;display:grid;place-items:center;color:#fff}.dots svg.i{width:20px;height:20px;stroke-width:2.6}
+.dots .ran i{background:var(--accent)}.dots .now{color:var(--fg);font-weight:600}.dots .now:not(.ran) i{box-shadow:inset 0 0 0 2px #7c868e}
+#boga+.dial{padding-top:0}#boga+.dial+.avg{padding-top:16px;margin-top:0}
+.herd{display:flex;gap:6px;margin:14px 0 18px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+#phone .herd button{flex:1;min-width:0;height:52px;border-radius:10px;background:#1f2428;overflow:hidden;display:flex;align-items:flex-end}
+#phone .herd button[aria-pressed=true]{background:#3a4147}
+.herd .bull{height:44px}.herd .off .bull{filter:brightness(0) invert(.32)}
+.up{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:0 20px 20px;text-align:center}
+.up h2{font:600 46px/1.05 var(--num);margin:0}.up .bull{margin:16px 0;height:250px}#phone .up .cta{flex:none;margin-top:18px}
+.pop{animation:pop .6s cubic-bezier(.3,1.5,.5,1)}@keyframes pop{from{transform:scale(.6);opacity:0}}
 #toast{position:absolute;left:20px;right:20px;top:66px;background:#f1f3f4;color:#15181b;border-radius:12px;padding:12px;text-align:center;font-weight:500;z-index:5}
 #toast.low{top:auto;bottom:80px}
 [hidden]{display:none!important}
@@ -144,7 +162,7 @@ const N=window.BoyzNative; // yalnızca Android uygulamasında var
 if(N){document.body.classList.add('app');$('#demo').checked=$('#fast').checked=false}
 const load=(k,d)=>{try{return JSON.parse(N?N.get(k):localStorage.getItem(k))??d}catch(e){return d}};
 const save=(k,v)=>{try{const j=JSON.stringify(v);N?N.put(k,j):localStorage.setItem(k,j)}catch(e){}};
-const prefs=load('bf_prefs',{kilo:70,boy:175,yas:20});
+const prefs=load('bf_prefs',{kilo:70,boy:175,yas:20});prefs.hedef??=3;
 // Süre, mesafe ve tempo MainActivity.kt ile aynı; kalori hesabı burada yenilendi, Android'e aktarılacak
 const clock=s=>`${Math.floor(s/3600)}:${two(Math.floor(s/60)%60)}:${two(s%60)}`;
 const km=m=>(m/1000).toFixed(2).replace('.',',');
@@ -162,6 +180,9 @@ const samples=[[1935,2.71,2],[2710,2.55,5],[1290,2.92,8],[3480,2.48,12]].map(([s
   let s=n*7919+7;const rnd=()=>(s=s*16807%2147483647)/2147483647,r=fresh();r.head=n*1.7;r.segs=[[r.pos]];while(r.sec<sec)step(r,v,rnd);
   return{date:Date.now()-ago*864e5,sec,m:r.m,kcal:kcal(sec,r.m),route:r.segs,demo:true}});
 const runs=()=>[...load('bf_runs',[]),...($('#demo').checked?samples:[])].sort((a,b)=>b.date-a.date);
+// Koşulan her gün bir sayı alır; aynı günün ikinci koşusu aynı günde kalır
+const dayNo=(r,all=runs())=>{const d=x=>new Date(x.date).toDateString(),old=all.filter(x=>x.date<=r.date),same=old.filter(x=>d(x)===d(r)).length;
+  return{n:new Set(old.map(d)).size,k:same>1?`, ${same}. koşu`:''}};
 let live=fresh(),screen='run',sel=null,share=false,lastKey='',map=null,line=null,me=null,lastLap=0;
 const NAV=[['run','Koşu','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'],['hist','Koşularım','<path d="M5 6h14M5 12h14M5 18h9"/>'],['prof','Profil','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>']];
 const OVAL='M150 11H234A64 64 0 0 1 234 139H76A64 64 0 0 1 76 11Z';
@@ -175,8 +196,8 @@ function thumb(route){const all=route.flat(),every=Math.max(1,Math.floor(all.len
   if(p.length<2)return '<svg class="thumb" viewBox="0 0 60 60" aria-hidden="true"></svg>';
   const x=p.map(q=>q[1]*.7526),y=p.map(q=>-q[0]),a=Math.min(...x),b=Math.min(...y),w=Math.max(...x)-a,h=Math.max(...y)-b,k=42/(Math.max(w,h)||1);
   return `<svg class="thumb" viewBox="0 0 60 60" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" points="${p.map((_,i)=>`${30+(x[i]-a-w/2)*k},${30+(y[i]-b-h/2)*k}`).join(' ')}"/></svg>`}
-const histView=()=>`<h1>Koşularım</h1><div class="scroll">${runs().map((r,i)=>`<button class="item" data-r="${i}">${thumb(r.route)}<span><div class="num">${km(r.m)} km</div><div class="lab">${day(r.date)}, ${Math.floor(r.sec/60)} dk</div></span></button>`).join('')||'<div class="none"><img src="/logo.svg" alt=""><p class="empty">Henüz koşu yok. 15 dakikayı geçen koşuların burada görünür.</p></div>'}</div>`;
-const detView=r=>`<button class="back" data-a="back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Koşularım</button><div class="map"></div><div class="info"><div class="lab">${day(r.date)}</div><div class="in-line"><span class="num big">${km(r.m)}</span> <span class="lab">km</span></div><div class="stats">${stat(clock(r.sec),'Süre')}${stat(pace(r.sec,r.m),'Tempo /km')}${stat(r.kcal,'Kalori')}</div><div class="del" id="del"><button class="cta" data-a="share">Paylaşım görseli</button><button data-a="ask">Sil</button></div></div>`;
+const histView=()=>`<h1>Koşularım</h1><div class="scroll">${weekCard()}${runs().map((r,i,all)=>{const g=dayNo(r,all);return `<button class="item" data-r="${i}">${thumb(r.route)}<span><div class="num">Gün ${g.n}</div><div class="lab">${day(r.date)}, ${Math.floor(r.sec/60)} dk${g.k}</div></span></button>`}).join('')||'<div class="none"><img src="/logo.svg" alt=""><p class="empty">Henüz koşu yok. 15 dakikayı geçen koşuların burada görünür.</p></div>'}</div>`;
+const detView=r=>`<button class="back" data-a="back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Koşularım</button><div class="map"></div><div class="info"><div class="lab">Gün ${dayNo(r).n}, ${day(r.date)}</div><div class="in-line"><span class="num big">${km(r.m)}</span> <span class="lab">km</span></div><div class="stats">${stat(clock(r.sec),'Süre')}${stat(pace(r.sec,r.m),'Tempo /km')}${stat(r.kcal,'Kalori')}</div><div class="del" id="del"><button class="cta" data-a="share">Paylaşım görseli</button><button data-a="ask">Sil</button></div></div>`;
 const shareView=()=>`<button class="back" data-a="back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Koşularım</button><div class="share"><canvas id="png" width="1080" height="1350" role="img" aria-label="Paylaşım görseli ön izlemesi"></canvas><p class="lab">Kareli alan saydam, görselde çıkmaz</p>${N?.web?'<button class="cta" data-a="send">Paylaş veya kaydet</button>':N?'<div class="two"><button class="cta alt" data-a="png">Galeriye kaydet</button><button class="cta" data-a="send">Paylaş</button></div>':'<button class="cta" data-a="png">PNG olarak indir</button>'}</div>`;
 // Saydam zeminli paylaşım görseli, 1080 × 1350
 async function drawShare(cv,r){
@@ -194,11 +215,63 @@ async function drawShare(cv,r){
   t(km(r.m)+' km',W/2,945,230);
   [[clock(r.sec),'Süre'],[pace(r.sec,r.m),'Tempo /km'],[r.kcal+' kcal','Kalori']].forEach(([v,l],i)=>{const x=W/2+(i-1)*325;t(v,x,1095,92);t(l,x,1150,44,500)});
   c.save();c.translate(W/2,1258);c.scale(.7,.7);c.fill(new Path2D(WORD),'evenodd');c.restore()}
-const DIAL=[['kilo','Kilo','kg',30,200],['boy','Boy','cm',120,220],['yas','Yaş','',10,90]];
+// Boğa seviyeleri: logodaki boğa, toplam mesafeyle kaslanır. b boynuz, h gövde (v), baş (h) parçaları
+const BULL=[['v','k',[[0,110],[42,84],[132,122],[178,124],[210,150],[222,200],[240,236],[240,290],[0,320]]],['v','r',[[46,82],[78,92],[132,122],[100,150],[42,152],[34,136]]],['v','d',[[36,132],[64,122],[132,122],[100,150],[42,152]]],['v','r',[[140,120],[178,124],[210,150],[220,190],[196,216],[166,200],[132,174],[108,152]]],['v','l',[[140,120],[178,124],[204,146],[172,142],[146,146],[116,146]]],['v','d',[[220,190],[196,216],[166,200],[132,174],[164,178],[194,186],[212,164]]],['v','r',[[5,160],[44,158],[100,160],[132,184],[140,212],[114,240],[60,248],[5,234]]],['v','d',[[140,212],[114,240],[60,248],[5,234],[5,222],[58,232],[104,222],[128,196]]],['v','r',[[224,202],[242,236],[242,276],[220,306],[186,306],[168,262],[170,212],[196,226]]],['v','l',[[224,202],[242,236],[240,262],[222,236],[204,226]]],['v','d',[[168,262],[170,212],[190,236],[204,276],[220,306],[186,306]]],['v','d',[[146,220],[162,254],[176,306],[118,306],[118,248]]],['v','r',[[5,244],[54,256],[52,280],[5,276]]],['v','r',[[5,284],[52,288],[50,312],[5,312]]],['b','w',[[34,20],[66,14],[88,-8],[96,-58],[118,-12],[110,24],[82,46],[40,48]]],['b','g',[[40,48],[82,46],[110,24],[118,-12],[98,14],[74,30],[38,34]]],['h','d',[[42,52],[92,54],[70,78],[40,72]]],['h','r',[[0,8],[20,14],[42,24],[46,50],[38,84],[28,112],[0,112]]],['h','d',[[46,50],[38,84],[28,112],[18,100],[24,76],[38,62]]],['h','l',[[0,8],[12,24],[7,58],[0,74]]],['h','k',[[7,64],[42,44],[40,60],[28,70],[13,72]]],['h','w',[[17,66],[35,56],[30,64],[21,68]]],['h','w',[[0,92],[20,88],[38,104],[36,128],[22,144],[0,144]]],['h','g',[[0,134],[20,130],[36,116],[36,128],[22,144],[0,144]]],['h','k',[[9,106],[28,100],[28,112],[15,119]]]];
+// ad, kaç km'de açılır, gövde eni, omuz ve kol, boyun kası, boynuz, kas belirginliği
+const LV=[['Buzağı',0,.5,.42,.1,.3,0],['Dana',10,.62,.55,.3,.5,.25],['Tosun',30,.75,.7,.55,.7,.5],['Boğa',75,.88,.85,.8,.86,.8],['Azılı Boğa',150,1,1,1,1,1],['Efsane Boğa',300,1.07,1.22,1.35,1.12,1]];
+// Profildeki boğanın ek ayrıntıları: boyun, omuz çizgileri, pazı ışığı, kulak içi, yanak
+const MORE=[['v','r',[[0,128],[36,128],[46,156],[6,158],[0,158]]],['v','d',[[15,136],[36,128],[46,156],[27,157]]],
+  ['v','d',[[160,152],[166,152],[182,198],[174,194]]],['v','d',[[184,152],[190,154],[200,190],[193,194]]],['v','l',[[206,236],[222,246],[226,272],[211,264]]]];
+const FACE=[['h','e',[[52,57],[83,58],[68,71],[49,68]]],['h','l',[[23,17],[40,25],[43,41],[31,36]]]];
+// Atletin sağ yarısı: yaka, omuz askısı, kol oyuntusu, yan, etek
+const NECK=[[0,200],[20,196],[40,182],[53,156],[60,86]],HOLE=[[88,95],[96,138],[108,172],[126,198],[146,220]],VEST=[...NECK,...HOLE,[158,252],[165,312],[0,312]];
+const FOLD=[[[136,216],[112,240],[60,248],[6,238],[6,228],[58,235],[104,225],[127,203]],[[6,268],[48,272],[50,277],[6,274]],[[118,250],[126,246],[134,312],[120,312]]];
+const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')).join('');
+const bulls=[];
+function bull(i,cls='',half=300){
+  if(!bulls[i]){const[,,w,arm,neck,horn,def]=LV[i],gold=i===5;
+    const C={k:'#0c0e10',r:'#df4a4e',d:mix('#df4a4e','#a8323a',.35+.65*def),l:mix('#df4a4e','#f0787a',def),w:'#f6f4f1',g:'#c9c6c2',e:'#7d262d'};
+    const at=(g,[x,y])=>g==='b'?[36+(x-36)*horn,34+(y-34)*horn]:g==='v'?[w*(Math.min(x,108)+Math.max(0,x-108)*arm),y<122?122-(122-y)*neck:y]:[x,y];
+    const d=(p,m)=>'M'+p.map(([x,y])=>(m*x).toFixed(1)+' '+y.toFixed(1)).join('L')+'Z';
+    let out='',ink='',skin='',vest='';
+    const line=(p,m)=>'M'+p.map(a=>at('v',a)).map(([x,y])=>(m*x).toFixed(1)+' '+y.toFixed(1)).join('L'),two=p=>line(p,1)+line(p,-1);
+    // Fitiller: atletin içinde kalan dikey çizgiler
+    const V=VEST.map(a=>at('v',a));let rib='';
+    for(let x=4;x<200;x+=8){const ys=V.flatMap(([ax,ay],i)=>{const[bx,by]=V[(i+1)%V.length];return ax<=x!==bx<=x?[ay+(x-ax)*(by-ay)/(bx-ax)]:[]}).sort((a,b)=>a-b);
+      for(let i=0;i+1<ys.length;i+=2)for(const m of[1,-1])rib+=`M${m*x} ${ys[i].toFixed(1)}V${ys[i+1].toFixed(1)}`}
+    vest=`<path d="${two(VEST)}" fill="#0c0e10" stroke="#0c0e10" stroke-width="7"/><path d="${two(VEST)}" fill="#f4f2ee" stroke="#f4f2ee" stroke-width="1"/><path class="rib" d="${rib}" stroke="#d3cfc8" stroke-width="2.2"/><path d="${FOLD.map(p=>two(p)+'').join('')}" fill="#8f8a83" opacity="${(.12+.4*def).toFixed(2)}"/><path d="${two(NECK)+two(HOLE)}" fill="none" stroke="#fff" stroke-width="6"/><path d="${two(NECK.map(([x,y])=>[x+(x?6:0),y+5]))+two(HOLE.map(([x,y])=>[x-6,y+3]))}" fill="none" stroke="#bdb8b0" stroke-width="1.5"/>`;
+    if(i>3)vest=`<path d="${two([[230,230],[223,248],[231,266],[222,292]])+two([[204,240],[198,256],[206,274]])}" fill="none" stroke="#8c2a31" stroke-width="3.5"/>`+vest;
+    if(gold)vest+=`<path d="${two([[46,150],[34,176],[16,194],[0,200]])}" fill="none" stroke="#0c0e10" stroke-width="13"/><path d="${two([[46,150],[34,176],[16,194],[0,200]])}" fill="none" stroke="#f2c14e" stroke-width="7" stroke-dasharray="8 3"/><path d="M0 192L17 209L0 234L-17 209Z" fill="#f2c14e" stroke="#0c0e10" stroke-width="4"/><path d="M0 192L17 209L0 234Z" fill="#c08a24"/>`;
+    const at0=BULL.findIndex(([g])=>g!=='v'),PARTS=[...BULL.slice(0,5),...MORE.slice(0,2),...BULL.slice(5,at0),...MORE.slice(2),0,...BULL.slice(at0),...FACE];
+    for(const part of PARTS){if(!part){out+=vest;continue}const[g,c,p]=part;const q=p.map(a=>at(g,a)),both=d(q,1)+d(q,-1),col=g==='b'&&gold?(c==='w'?'#f2c14e':'#c08a24'):C[c],join=g==='v'&&c!=='k'?(1-def)*9:q[0][0]===0?1:0;
+      if(c!=='l')ink+=both;out+=`<path d="${both}" fill="${col}"${join?` stroke="${col}" stroke-width="${join.toFixed(1)}"`:''}/>`}
+    bulls[i]=`<path d="${ink}" fill="#0c0e10" stroke="#0c0e10" stroke-width="16" stroke-miterlimit="2"/>${out}`}
+  return `<svg class="bull ${cls}" viewBox="${-half} -82 ${2*half} 382" preserveAspectRatio="xMidYMax" role="img" aria-label="${LV[i][0]}">${bulls[i]}</svg>`}
+const fit=i=>Math.max(130,LV[i][2]*(108+132*LV[i][3])+10);
+const lvl=m=>LV.findLastIndex(l=>m>=l[1]*1000);
+const total=(own=runs().filter(x=>!x.demo))=>(own.length?own:runs()).reduce((t,x)=>t+x.m,0);
+let peek=null,up=null;
+const dn=m=>n1(Math.floor(m/100)/10,1),left=(k,m)=>n1(Math.ceil((k*1000-m)/100)/10,1);
+function bullCard(){const m=total(),now=lvl(m),i=peek??now,next=LV[now+1],k=next?(m/1000-LV[now][1])/(next[1]-LV[now][1]):1;
+  return `<div class="hero">${bull(i,i>now?'far':'')}</div><div class="lvl"><span class="num">${LV[i][0]}</span><span class="lab">${i+1}. seviye</span></div>
+  <div class="bar" role="img" aria-label="Sonraki seviyeye ilerleme yüzde ${Math.floor(k*100)}"><i style="width:${(k*100).toFixed(1)}%"></i></div>
+  <div class="lab">${i>now?`Toplam ${LV[i][1]} km koşunca açılır, ${left(LV[i][1],m)} km kaldı`:next?`Toplam ${dn(m)} km. ${next[0]} olmana ${left(next[1],m)} km kaldı`:`Toplam ${dn(m)} km. En üst seviyedesin`}</div>
+  <div class="herd">${LV.map((l,j)=>`<button data-l="${j}" aria-label="${j+1}. seviye, ${l[0]}" aria-pressed="${j===i}" class="${j>now?'off':''}">${bull(j,'',fit(j))}</button>`).join('')}</div>`}
+const upView=()=>`<div class="up"><div class="lab">${up+1}. seviye</div><h2>${LV[up][0]} oldun</h2>${bull(up,'pop',fit(up))}<p class="lab">${LV[up+1]?`Sıradaki: ${LV[up+1][0]}, toplam ${LV[up+1][1]} km`:'En üst seviyeye ulaştın'}</p><button class="cta" data-a="next">Devam</button></div>`;
+const DIAL=[['hedef','Haftalık hedef','gün',1,7],['kilo','Kilo','kg',30,200],['boy','Boy','cm',120,220],['yas','Yaş','',10,90]];
+// Haftalık hedef: pazartesiden pazara, koşulan farklı gün sayısı
+const monday=(t,back=0)=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7-7*back);return+d};
+const weekDays=(all,back=0)=>{const a=monday(Date.now(),back),b=monday(Date.now(),back-1);return new Set(all.filter(r=>r.date>=a&&r.date<b).map(r=>(new Date(r.date).getDay()+6)%7))};
+function streak(all){let n=weekDays(all).size>=prefs.hedef?1:0;for(let i=1;weekDays(all,i).size>=prefs.hedef;i++)n++;return n}
+function weekCard(){const all=runs(),w=weekDays(all),n=w.size,g=prefs.hedef,st=streak(all),now=(new Date().getDay()+6)%7;
+  return `<section class="week"><div class="r"><span>Bu hafta</span><span><span class="num">${n}/${g}</span><small>gün</small></span></div>
+  <div class="dots" role="img" aria-label="Bu hafta ${n} gün koştun, hedef ${g}">${['Pt','Sa','Ça','Pe','Cu','Ct','Pz'].map((d,i)=>`<span class="${w.has(i)?'ran':''} ${i===now?'now':''}"><i>${w.has(i)?'<svg class="i" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg>':''}</i>${d}</span>`).join('')}</div>
+  <div class="lab">${n>=g?'Hedef tamam':`Hedefe ${g-n} gün kaldı`}${st?`, ${st} haftadır tutturuyorsun`:''}</div></section>`}
 const n1=(x,d=0)=>x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const sgn=(d,l)=>`<button data-d="${d}" aria-label="${l}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14${d>0?'M12 5v14':''}"/></svg></button>`;
-const profView=()=>`<h1>Profil</h1><div class="scroll pro"><div class="avg"><div class="lab">Koşu başına ortalama</div><span class="num" id="avg"></span><small>kcal</small><div class="lab" id="avgN"></div></div><div class="sex" role="group" aria-label="Cinsiyet">Cinsiyet<div>${Object.entries(CINS).map(([k,[l]])=>`<button data-c="${k}">${l}</button>`).join('')}</div></div>
-  ${DIAL.map(([k,l,u,a,b])=>`<div class="dial" data-k="${k}"><div class="r"><span>${l}</span><span><span class="num"></span><small>${u}</small></span></div><div class="c">${sgn(-1,l+' azalt')}<input type="range" min="${a}" max="${b}" aria-label="${l}">${sgn(1,l+' artır')}</div></div>`).join('')}
+const dial=([k,l,u,a,b])=>`<div class="dial" data-k="${k}"><div class="r"><span>${l}</span><span><span class="num"></span><small>${u}</small></span></div><div class="c">${sgn(-1,l+' azalt')}<input type="range" min="${a}" max="${b}" aria-label="${l}">${sgn(1,l+' artır')}</div></div>`;
+const profView=()=>`<h1>Profil</h1><div class="scroll pro"><section id="boga"></section>${dial(DIAL[0])}<div class="avg"><div class="lab">Koşu başına ortalama</div><span class="num" id="avg"></span><small>kcal</small><div class="lab" id="avgN"></div></div><div class="sex" role="group" aria-label="Cinsiyet">Cinsiyet<div>${Object.entries(CINS).map(([k,[l]])=>`<button data-c="${k}">${l}</button>`).join('')}</div></div>
+  ${DIAL.slice(1).map(dial).join('')}
   <label class="sw">Dokunma sesleri<input type="checkbox" role="switch" data-snd ${prefs.ses===false?'':'checked'}></label>
   <details class="how"><summary>Nasıl hesaplıyoruz?<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p id="c0"></p><ol>
   <li><b>Dinlenirken yaktığın.</b> Cinsiyet, kilo, boy ve yaşından günlük temel enerjin bulunur.<span class="calc" id="c1"></span></li>
@@ -206,6 +279,7 @@ const profView=()=>`<h1>Profil</h1><div class="scroll pro"><div class="avg"><div
   <li><b>Süreyle çarpım.</b> Saatlik temel enerji, zorluk ve süre çarpılır.<span class="calc" id="c3"></span></li></ol>
   <p>Sonuç tahmindir. Yokuş, rüzgâr ve nabız hesaba katılmaz.</p></details></div>`;
 function profUpdate(){
+  $('#boga').innerHTML=bullCard();
   document.querySelectorAll('.dial').forEach(d=>{const i=d.querySelector('input'),v=prefs[d.dataset.k];i.value=v;d.querySelector('.num').textContent=v;
     i.style.setProperty('--p',`calc(13px + (100% - 26px)*${(i.value-i.min)/(i.max-i.min)})`)});
   document.querySelectorAll('.sex button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===(prefs.cins||'')));
@@ -221,8 +295,8 @@ function profUpdate(){
 function setPref(k,v){const d=DIAL.find(x=>x[0]===k);prefs[k]=Math.min(d[4],Math.max(d[3],v));save('bf_prefs',prefs);profUpdate()}
 function render(){
   if(map)map.remove();map=me=null;
-  const key=[screen,sel&&sel.date,share].join();$('#view').classList.remove('enter');if(key!==lastKey){void $('#view').offsetWidth;$('#view').classList.add('enter')}lastKey=key;
-  $('#view').innerHTML=screen==='run'?runView():screen==='prof'?profView():sel?(share?shareView():detView(sel)):histView();
+  const key=[screen,sel&&sel.date,share,up].join();$('#view').classList.remove('enter');if(key!==lastKey){void $('#view').offsetWidth;$('#view').classList.add('enter')}lastKey=key;
+  $('#view').innerHTML=screen==='run'?runView():screen==='prof'?profView():sel?(up!==null?upView():share?shareView():detView(sel)):histView();
   $('#nav').innerHTML=NAV.map(([k,l,p])=>`<button data-n="${k}" ${k===screen?'aria-current="page"':''}><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${l}</button>`).join('');
   if(screen==='prof')profUpdate();
   if($('#png'))drawShare($('#png'),sel);
@@ -244,7 +318,7 @@ function update(){if(screen!=='run')return;
   line.setLatLngs(live.segs);me.setLatLng(live.pos);if(N)me.setStyle({opacity:live.fix?1:0,fillOpacity:live.fix?1:0});map.panTo(live.pos,{animate:false})}
 function lapDone(){const t=$('.track');if(!t)return;t.classList.remove('done');void t.offsetWidth;t.classList.add('done');setTimeout(()=>t.classList.remove('done'),700)}
 let tt;function toast(s){const t=$('#toast');t.textContent=s;t.className=screen==='run'||share?'':'low';t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,2800)}
-const go=n=>{screen=n;sel=null;share=false;render()};
+const go=n=>{screen=n;sel=peek=up=null;share=false;render()};
 // Kilometre sesi: tarayıcı sese ancak bir dokunuştan sonra izin verir, o yüzden Başlat'ta hazırlanır
 let audio=null;
 function readySound(){try{audio??=new AudioContext();audio.resume()}catch(e){}}
@@ -261,6 +335,7 @@ const SND={
   start(){note(392,0,.16,.12);note(587,.09,.24,.12)},
   pause(){note(494,0,.14,.1);note(370,.08,.22,.1)},
   save(){note(392,0,.18,.11);note(494,.09,.18,.11);note(587,.18,.34,.11)},
+  level(){[392,494,587,784].forEach((h,i)=>note(h,i*.11,.3,.11))},
   del(){note(262,0,.2,.12,150)}};
 const play=k=>{if(prefs.ses===false)return;readySound();SND[k]()};
 let lastTick=0;const tick=()=>{const t=performance.now();if(t-lastTick>45){lastTick=t;play('tick')}};
@@ -274,11 +349,12 @@ window.goBack=()=>{if(sel||screen!=='run'){go(sel?'hist':'run');return true}retu
 const ACT={
   go(){if(N){const r=N.toggle();if(r!=='ok'){toast('Kesin konum izni ver, sonra tekrar bas');return}sync();play(live.state===1?'start':'pause');return}
     readySound();play(live.state===1?'pause':'start');if(live.state===1)live.state=2;else{live.segs.push([live.pos]);live.state=1}update()},
-  end(){if(N)take(JSON.parse(N.finish(...cursor())));const ok=live.sec>=900;play(ok?'save':'tap');
+  end(){if(N)take(JSON.parse(N.finish(...cursor())));const ok=live.sec>=900,mine=()=>lvl(load('bf_runs',[]).reduce((t,x)=>t+x.m,0)),was=mine(),days=()=>weekDays(load('bf_runs',[])).size,had=days();play(ok?'save':'tap');
     if(ok)save('bf_runs',[...load('bf_runs',[]),{date:Date.now(),sec:live.sec,m:live.m,kcal:kcal(live.sec,live.m),route:live.segs}]);
     live=fresh();lastLap=0;go(ok?'hist':'run');
-    if(ok){sel=runs().find(r=>!r.demo);share=true;render()}toast(ok?'Koşu kaydedildi':'15 dakika dolmadı, kaydedilmedi')},
+    if(ok){sel=runs().find(r=>!r.demo);share=true;if(mine()>was){up=mine();setTimeout(()=>play('level'),450)}render()}toast(ok?had<prefs.hedef&&days()>=prefs.hedef?'Koşu kaydedildi, haftalık hedefin tamam':'Koşu kaydedildi':'15 dakika dolmadı, kaydedilmedi')},
   back(){go('hist')},
+  next(){up=null;render()},
   share(){share=true;render()},
   send(){N.share($('#png').toDataURL('image/png'),pngName(sel))},
   png(){const r=sel;if(N){toast(N.savePng($('#png').toDataURL('image/png'),pngName(r))?'Galeriye kaydedildi':'Kaydedilemedi');return}$('#png').toBlob(b=>{const u=URL.createObjectURL(b),a=document.createElement('a');
@@ -288,7 +364,7 @@ const ACT={
   del(){play('del');save('bf_runs',load('bf_runs',[]).filter(r=>r.date!==sel.date));go('hist');toast('Koşu silindi')}};
 $('#phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.n)play('tab');else if(!['go','end','del'].includes(d.a))play('tap');
-  if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d)}else if(d.n)go(d.n);else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
+  if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d)}else if(d.l){peek=+d.l;$('#boga').innerHTML=bullCard()}else if(d.n)go(d.n);else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
 $('#phone').addEventListener('input',e=>{const d=e.target.closest('.dial');if(d&&prefs[d.dataset.k]!==+e.target.value){setPref(d.dataset.k,+e.target.value);tick()}
   if('snd' in e.target.dataset){prefs.ses=e.target.checked;save('bf_prefs',prefs);play('tap')}});
 $('#demo').onchange=()=>{if(screen==='hist')go('hist');if(screen==='prof')profUpdate()};
