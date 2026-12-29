@@ -205,17 +205,26 @@ const clock=s=>`${Math.floor(s/3600)}:${two(Math.floor(s/60)%60)}:${two(s%60)}`;
 const km=m=>(m/1000).toFixed(2).replace('.',',');
 const pace=(s,m)=>{if(m<=20)return '–:––';const p=Math.floor(s/(m/1000));return `${Math.floor(p/60)}:${two(p%60)}`};
 const CINS={e:['Erkek',5],k:['Kadın',-161],'':['Belirtme',-78]};
-// 6 km/sa altı yürüyüş (÷35), 8 km/sa üstü koşu (÷17,5), arası kademeli
-const burn=(s,m)=>{const raw=10*prefs.kilo+6.25*prefs.boy-5*prefs.yas+CINS[prefs.cins||''][1],bmr=Math.max(800,raw),v=m/(s/60),
-  t=Math.min(1,Math.max(0,(v-100)/(400/3-100))),div=35/(1+t);return{raw,bmr,v,div,met:1+v/div}};
-const kcal=(s,m)=>{if(s<=0)return 0;const b=burn(s,m);return Math.floor(b.bmr/24*b.met*s/3600)};
+const burn=()=>{const raw=10*prefs.kilo+6.25*prefs.boy-5*prefs.yas+CINS[prefs.cins||''][1];return{raw,bmr:Math.max(800,raw)}};
+// Hareket yükü (dinlenmenin katı × saniye). 6 km/sa altı yürüyüş (÷35), 8 km/sa üstü koşu (÷17,5), arası kademeli
+const move=(s,m)=>{if(s<=0||m<=0)return 0;const v=m/(s/60),t=Math.min(1,Math.max(0,(v-100)/(400/3-100)));return 60*m*(1+t)/35};
+// yuk: ys saniye ve ym metreye kadar parça parça toplanan yük. Eski koşularda yoksa kilometre sürelerinden bulunur
+function loadOf(r){let y=r.yuk||0,s=r.ys||0,m=r.ym||0;if(!s)for(const at of r.km||[]){if(at>r.sec||m+1000>r.m)break;y+=move(at-s,1000);s=at;m+=1000}
+  return y+move(r.sec-s,r.m-m)}
+// Dinlenme payı bazal enerjiden, hareket payı kilodan
+const kcal=r=>r.sec<=0?0:Math.floor((burn().bmr/24*r.sec+prefs.kilo*loadOf(r))/3600);
+// Süren koşuyu 20 saniyelik parçalara böl. Ekran kapalıyken mesafe sonradan toplu gelir: o aralık tek parça sayılır
+let dark=false;document.addEventListener('visibilitychange',()=>{if(document.hidden)dark=true});
+function mark(){if(!live.sec||live.sec<live.ys||live.m<live.ym){live.yuk=live.ys=live.ym=0;if(!live.sec)return}
+  const s=live.sec-live.ys,m=live.m-live.ym;if(s<20||document.hidden||dark&&m<=0)return;
+  live.yuk+=move(s,m);live.ys=live.sec;live.ym=live.m;dark=false;if(N)save('bf_yuk',{yuk:live.yuk,ys:live.ys,ym:live.ym})}
 const day=t=>new Date(t).toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'});
-const fresh=()=>({state:0,sec:0,m:0,pos:START,head:Math.random()*6,segs:[],km:[],plan:null});
+const fresh=()=>({state:0,sec:0,m:0,pos:START,head:Math.random()*6,segs:[],km:[],plan:null,yuk:0,ys:0,ym:0});
 function step(r,v=2.6,rnd=Math.random){r.head+=.0035+(rnd()-.5)*.09;const d=v/111320;
   r.pos=[r.pos[0]+Math.cos(r.head)*d,r.pos[1]+Math.sin(r.head)*d/.7526];r.m+=v;r.sec++;if(r.m>=1000*(r.km.length+1))r.km.push(r.sec);r.segs.at(-1).push(r.pos)}
 const samples=[[1935,2.71,2],[2710,2.55,5],[1290,2.92,8],[3480,2.48,12]].map(([sec,v,ago],n)=>{
   let s=n*7919+7;const rnd=()=>(s=s*16807%2147483647)/2147483647,r=fresh();r.head=n*1.7;r.segs=[[r.pos]];while(r.sec<sec)step(r,v,rnd);
-  return{date:Date.now()-ago*864e5,sec,m:r.m,kcal:kcal(sec,r.m),route:r.segs,km:r.km,demo:true}});
+  return{date:Date.now()-ago*864e5,sec,m:r.m,kcal:kcal({sec,m:r.m,km:r.km}),route:r.segs,km:r.km,demo:true}});
 const runs=()=>[...myRuns(),...($('#demo').checked?samples:[])].sort((a,b)=>b.date-a.date);
 // Koşulan her gün bir sayı alır; aynı günün ikinci koşusu aynı günde kalır
 const dayNo=(r,all=runs())=>{const d=x=>new Date(x.date).toDateString(),old=all.filter(x=>x.date<=r.date),same=old.filter(x=>d(x)===d(r)).length;
@@ -370,8 +379,8 @@ const profView=()=>`<h1>Profil</h1><div class="scroll pro">${whoCard()}<section 
   <section class="check" id="check">${checkCard()}</section>
   <details class="how"><summary>Nasıl hesaplıyoruz?<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p id="c0"></p><ol>
   <li><b>Dinlenirken yaktığın.</b> Cinsiyet, kilo, boy ve yaşından günlük temel enerjin bulunur.<span class="calc" id="c1"></span></li>
-  <li><b>Koşunun zorluğu.</b> Hızın, dinlenmenin kaç katı enerji harcadığını belirler.<span class="calc" id="c2"></span></li>
-  <li><b>Süreyle çarpım.</b> Saatlik temel enerji, zorluk ve süre çarpılır.<span class="calc" id="c3"></span></li></ol>
+  <li><b>Hareketin yaktığı.</b> Koşun küçük parçalara bölünür. Her parçadaki hızın zorluğu belirler, sonuç kilonla çarpılır.<span class="calc" id="c2"></span></li>
+  <li><b>Toplam.</b> Hareketin yaktığına, o sürede dinlenirken de yakacağın enerji eklenir.<span class="calc" id="c3"></span></li></ol>
   <p>Sonuç tahmindir. Yokuş, rüzgâr ve nabız hesaba katılmaz.</p></details></div>`;
 function dials(){
   document.querySelectorAll('.dial').forEach(d=>{const i=d.querySelector('input'),v=prefs[d.dataset.k];i.value=v;d.querySelector('.num').textContent=(DIAL.concat(PLAN).find(x=>x[0]===d.dataset.k)[6]||String)(v);
@@ -382,13 +391,13 @@ function profUpdate(){
   document.querySelectorAll('.sex [data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===(prefs.cins||'')));
   // Kendi koşuların varsa yalnızca onlar, yoksa örnekler; güncel profille hesaplanır
   const all=runs(),own=all.filter(x=>!x.demo),use=own.length?own:all;
-  $('#avg').textContent=use.length?Math.round(use.reduce((t,x)=>t+kcal(x.sec,x.m),0)/use.length):'–';
+  $('#avg').textContent=use.length?Math.round(use.reduce((t,x)=>t+kcal(x),0)/use.length):'–';
   $('#avgN').textContent=own.length?`${own.length} koşunun ortalaması`:use.length?'Örnek koşulardan hesaplandı':'İlk koşundan sonra burada görünür';
-  const r=use[0],b=burn(r?r.sec:1,r?r.m:0),o=CINS[prefs.cins||''][1];
+  const r=use[0],b=burn(),h=r?r.sec/3600:0,y=r?loadOf(r)/3600:0,o=CINS[prefs.cins||''][1];
   $('#c0').textContent=r?`Son koşunla örnek: ${km(r.m)} km, ${clock(r.sec)}`:'İlk koşundan sonra hesabı kendi sayılarınla göreceksin.';
   $('#c1').textContent=`10 × ${prefs.kilo} + 6,25 × ${prefs.boy} − 5 × ${prefs.yas} ${o<0?'−':'+'} ${Math.abs(o)} ${b.raw<800?'(sonuç düşük, en az 800 alınır)':'= '+n1(b.bmr)+' kcal/gün'}`;
-  $('#c2').textContent=r?`1 + ${n1(b.v)} m/dk ÷ ${n1(b.div,1)} = ${n1(b.met,1)} kat`:'';
-  $('#c3').textContent=r?`${n1(b.bmr)} ÷ 24 × ${n1(b.met,1)} × ${n1(r.sec/3600,2)} saat ≈ ${kcal(r.sec,r.m)} kcal`:''}
+  $('#c2').textContent=r?`Ortalama ${n1(y/h,1)} kat × ${prefs.kilo} kg × ${n1(h,2)} saat ≈ ${n1(prefs.kilo*y)} kcal`:'';
+  $('#c3').textContent=r?`Dinlenme: ${n1(b.bmr)} ÷ 24 × ${n1(h,2)} saat ≈ ${n1(b.bmr/24*h)} kcal. Toplam: ${kcal(r)} kcal`:''}
 function setPref(k,v){const d=DIAL.concat(PLAN).find(x=>x[0]===k);prefs[k]=Math.min(d[4],Math.max(d[3],v));save('bf_prefs',prefs);screen==='plan'?planUpdate():(profUpdate(),saved())}
 function render(){
   if(map)map.remove();map=me=null;
@@ -411,7 +420,7 @@ function render(){
 const IDLE=20000;let touched=Date.now(),saving=false;
 function saver(on){if(on===saving)return;saving=on;$('#saver').hidden=!on;$('#phone').classList.toggle('saving',on);if(!on){touched=Date.now();update()}}
 const put=(q,t)=>{const e=$(q);if(e.textContent!==t)e.textContent=t};
-function saverDraw(){put('#sKm',km(live.m)+' km');put('#sTime',clock(live.sec));put('#sMore',`Tempo ${pace(live.sec,live.m)} /km, ${kcal(live.sec,live.m)} kcal`);put('#sMode',live.plan?modeText():'');
+function saverDraw(){put('#sKm',km(live.m)+' km');put('#sTime',clock(live.sec));put('#sMore',`Tempo ${pace(live.sec,live.m)} /km, ${kcal(live)} kcal`);put('#sMode',live.plan?modeText():'');
   const m=Math.floor(live.sec/60)%4;$('#saver').style.paddingTop=m*14+'px'} // yazı ekranda iz bırakmasın
 for(const ev of ['pointerdown','input'])document.addEventListener(ev,()=>{touched=Date.now()},{passive:true,capture:true});
 // Kilitli: yalnızca tuş açar, başka yere dokunmak bir şey yapmaz
@@ -422,7 +431,7 @@ function update(){if(screen!=='run')return;
   const lap=live.m%1000,p=$('#lap');
   p.style.transition=lap<lastLap?'none':'';lastLap=lap;
   p.style.strokeDasharray=live.m?`${lap/10} 101`:'0 101';
-  $('#km').textContent=km(live.m);$('#time').textContent=clock(live.sec);$('#pace').textContent=pace(live.sec,live.m);$('#kcal').textContent=kcal(live.sec,live.m);
+  $('#km').textContent=km(live.m);$('#time').textContent=clock(live.sec);$('#pace').textContent=pace(live.sec,live.m);$('#kcal').textContent=kcal(live);
   $('#lapText').textContent=live.state?`${Math.floor(live.m/1000)+1}. tur, ${Math.floor(lap)} m`:N&&!live.fix?'Konum aranıyor':'Her kilometre bir tur';
   const mt=modeText();$('#mode').hidden=!mt;$('#modeText').textContent=mt;$('#mode').className='mode'+(live.state&&live.plan?/^Koş/.test(mt)?' hot':' cool':'');
   $('#acts').className='acts'+(live.state?' on':'');
@@ -457,16 +466,16 @@ let lastTick=0;const tick=()=>{const t=performance.now();if(t-lastTick>45){lastT
 const pngName=r=>`boyzfit-${new Date(r.date).toLocaleDateString('sv')}-${(r.m/1000).toFixed(2)}km.png`;
 const cursor=()=>[Math.max(0,live.segs.length-1),live.segs.at(-1)?.length||0];
 function take(r){live.km=r.k||[];live.plan=r.p&&r.p[2]?r.p:null;live.state=r.st;live.sec=r.sec;live.m=r.m;r.n.forEach((pts,i)=>{const at=r.si+i;while(live.segs.length<=at)live.segs.push([]);live.segs[at].push(...pts)});
-  live.pos=r.here||live.segs.flat().at(-1)||live.pos;live.fix=!!r.here}
+  live.pos=r.here||live.segs.flat().at(-1)||live.pos;live.fix=!!r.here;mark()}
 function sync(){const k=Math.floor(live.m/1000);take(JSON.parse(N.poll(...cursor())));const n=Math.floor(live.m/1000);
   if(n>k&&live.state)lapDone(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);update()}
 window.goBack=()=>{if(sel||screen!=='run'){go(sel?'hist':'run');return true}return false};
 const ACT={
-  go(){if(N){if(!live.state){N.plan?.(...(planNow()||[0,0,0]));N.who?.(Math.round(burn(1,0).bmr))}const r=N.toggle();if(r!=='ok'){toast('Kesin konum izni ver, sonra tekrar bas');return}sync();play(live.state===1?'start':'pause');return}
+  go(){if(N){if(!live.state){N.plan?.(...(planNow()||[0,0,0]));N.who?.(Math.round(burn().bmr))}const r=N.toggle();if(r!=='ok'){toast('Kesin konum izni ver, sonra tekrar bas');return}sync();play(live.state===1?'start':'pause');return}
     readySound();play(live.state===1?'pause':'start');if(live.state===1)live.state=2;else{if(!live.state){live.plan=planNow();cue=-1}live.segs.push([live.pos]);live.state=1}update()},
   end(){if(N)take(JSON.parse(N.finish(...cursor())));const ok=live.sec>0,rank=()=>lvl(myRuns().reduce((t,x)=>t+x.m,0)),was=rank(),old=records(myRuns()),days=()=>weekDays(myRuns()).size,had=days();play(ok?'save':'tap');
-    if(ok)save('bf_runs',[...load('bf_runs',[]),{kim:prefs.kim,date:Date.now(),sec:live.sec,m:live.m,kcal:kcal(live.sec,live.m),route:live.segs,km:live.km,plan:live.plan}]);
-    live=fresh();lastLap=0;go(ok?'hist':'run');
+    if(ok)save('bf_runs',[...load('bf_runs',[]),{kim:prefs.kim,date:Date.now(),sec:live.sec,m:live.m,kcal:kcal(live),route:live.segs,km:live.km,plan:live.plan,yuk:loadOf(live),ys:live.sec,ym:live.m}]);
+    if(N)save('bf_yuk',null);live=fresh();lastLap=0;go(ok?'hist':'run');
     if(ok){sel=runs().find(r=>!r.demo);share=true;const now=records(myRuns()),won=now.flatMap((r,i)=>old[i]&&r!==old[i]&&r.date===sel.date?[i]:[]);if(won.length)news=won;if(rank()>was)up=rank();if(won.length||rank()>was){setTimeout(()=>play('level'),450)}render()}later=(ok?had<prefs.hedef&&days()>=prefs.hedef?'Koşu kaydedildi, haftalık hedefin tamam':'Koşu kaydedildi':'Koşu hiç başlamadı');if(up===null&&!news)toast(later)},
   back(){go('hist')},
   next(){if(up!==null)up=null;else news=null;render();if(!news)toast(later)},
@@ -493,8 +502,8 @@ $('#phone').addEventListener('input',e=>{const d=e.target.closest('.dial');if(d&
   if('snd' in e.target.dataset){prefs.ses=e.target.checked;save('bf_prefs',prefs);play('tap')}});
 $('#phone').addEventListener('keydown',e=>{if(e.target.id==='ad'&&e.key==='Enter')e.target.blur()});
 $('#demo').onchange=()=>{if(screen==='hist')go('hist');if(screen==='prof')profUpdate()};
-if(N){N.mute?.(!!prefs.sus);N.card?.(prefs.kart===true);take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;sync();if($('#check'))$('#check').innerHTML=checkCard()})}
-else setInterval(()=>{if(live.state!==1)return;const k=Math.floor(live.m/1000);for(let i=$('#fast').checked?60:1;i--;)step(live);
+if(N){N.mute?.(!!prefs.sus);N.card?.(prefs.kart===true);Object.assign(live,load('bf_yuk',{}));dark=true;take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;sync();if($('#check'))$('#check').innerHTML=checkCard()})}
+else setInterval(()=>{if(live.state!==1)return;const k=Math.floor(live.m/1000);for(let i=$('#fast').checked?60:1;i--;){step(live);mark()}
   const n=Math.floor(live.m/1000);if(n>k)lapDone(),chime(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);
   if(live.plan){const c=phase(live.plan,live.sec);if(c!==cue){cue=c;chime(c%2&&c!==2*live.plan[2]-1);toast(c===2*live.plan[2]-1?'Aralıklar bitti':c%2?'Yürü':'Koş')}}update()},1000);
 render();

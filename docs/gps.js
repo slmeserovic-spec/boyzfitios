@@ -113,7 +113,7 @@
     const s = seconds(), old = Date.now() - lastSeen > GAP, at = old ? Math.floor((banked + lastSeen - since) / 1000) : s; // konum gelmiyorsa son ölçüm
     navigator.mediaSession.metadata = new MediaMetadata({
       title: `${clock(s)}   ${km(meters)} km`,
-      artist: `${old ? 'Son ölçüm: ' : ''}Tempo ${pace(at, meters)} /km   ${kcal(at, meters)} kcal`,
+      artist: `${old ? 'Son ölçüm: ' : ''}Tempo ${pace(at, meters)} /km   ${kcal({ ...live, sec: at, m: meters, km: laps })} kcal`,
       album: 'BoyzFit', artwork: [{ src: './ikon-512.png', sizes: '512x512', type: 'image/png' }] });
   }
   setInterval(drawCard, 1000);
