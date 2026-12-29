@@ -142,6 +142,9 @@ h1{font-size:25px;font-weight:600;padding:22px 20px 12px}
 #phone .pro>.cta{width:100%;margin-top:18px}#planSum{margin-top:14px;line-height:1.5}
 .check:not(:empty){padding:18px 0 14px;border-bottom:1px solid var(--line)}.check h2{font-size:17px;font-weight:600;margin:0 0 4px}.check p{line-height:1.5;margin:0 0 6px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 .check div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;font-size:16px}.check b{font-weight:500;color:var(--mute)}#phone .check button{min-height:44px;padding:0 18px;border-radius:22px;background:var(--accent);color:#fff;font-weight:600}
+#saver{position:absolute;inset:0;z-index:2000;background:#000;color:#b9b9b9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center}#saver[hidden]{display:none}
+#saver .num{line-height:1}#saver #sKm{font-size:96px}#saver #sTime{font-size:52px}#saver p{margin:0;font-size:20px;color:#8f8f8f}#saver small{font-size:15px;color:#777}
+#phone.saving #view,#phone.saving nav,#phone.saving #toast{visibility:hidden}#phone.saving *{animation:none!important;transition:none!important}
 .herd{display:flex;gap:6px;margin:14px 0 18px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 #phone .herd button{flex:1;min-width:0;height:52px;border-radius:10px;background:#1f2428;overflow:hidden;display:flex;align-items:flex-end}
 #phone .herd button[aria-pressed=true]{background:#3a4147}
@@ -166,7 +169,7 @@ h1{font-size:25px;font-weight:600;padding:22px 20px 12px}
   <label><input type="checkbox" id="fast" checked> Hızlı simülasyon (1 sn = 1 dk)</label>
   <label><input type="checkbox" id="demo" checked> Örnek koşuları göster</label>
 </div>
-<div id="phone"><div id="view" class="screen"></div><nav id="nav"></nav><div id="toast" role="status" hidden></div></div>
+<div id="phone"><div id="view" class="screen"></div><nav id="nav"></nav><div id="toast" role="status" hidden></div><div id="saver" hidden><div class="num" id="sKm"></div><div class="num" id="sTime"></div><p id="sMore"></p><p id="sMode"></p><small>Açmak için dokun</small></div></div>
 <script>
 const $=s=>document.querySelector(s);
 // logo/make-logo.js çıktısı
@@ -326,6 +329,7 @@ const profView=()=>`<h1>Profil</h1><div class="scroll pro"><section id="boga"></
   <label class="sw"><span>Uygulama sesleri<small>Dokunma, kilometre ve koş, yürü sesleri</small></span><input type="checkbox" role="switch" data-all ${prefs.sus?'':'checked'}></label>
   <label class="sw" id="tapSw" ${prefs.sus?'hidden':''}>Dokunma sesleri<input type="checkbox" role="switch" data-snd ${prefs.ses===false?'':'checked'}></label>
   ${N?.card?`<label class="sw"><span>Kilit ekranında göster<small>Süre, km, tempo, kalori. Açıkken Spotify gibi uygulamalardaki müzik durur</small></span><input type="checkbox" role="switch" data-card ${prefs.kart===true?'checked':''}></label>`:''}
+  <label class="sw"><span>Pil tasarrufu ekranı<small>Koşarken 20 saniye dokunmazsan harita kapanır, siyah ekranda sayılar kalır</small></span><input type="checkbox" role="switch" data-pil ${prefs.pil===false?'':'checked'}></label>
   <section class="check" id="check">${checkCard()}</section>
   <details class="how"><summary>Nasıl hesaplıyoruz?<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p id="c0"></p><ol>
   <li><b>Dinlenirken yaktığın.</b> Cinsiyet, kilo, boy ve yaşından günlük temel enerjin bulunur.<span class="calc" id="c1"></span></li>
@@ -366,7 +370,17 @@ function render(){
   else{box.insertAdjacentHTML('beforeend','<button class="here" aria-label="Konumuma dön" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>');
     const b=$('.here');L.DomEvent.disableClickPropagation(b);b.onclick=()=>{setFollow(true);map.setView(live.pos,Math.max(map.getZoom(),16))};setFollow(true);map.on('dragstart',()=>setFollow(false));
     me=L.circleMarker(live.pos,{radius:8,color:'#fff',weight:3,fillColor:'#df4a4e',fillOpacity:1}).addTo(map);update()}}
+// Pil tasarrufu: koşarken 20 sn dokunulmazsa harita durur, siyah ekranda yalnızca sayılar kalır (OLED'de siyah piksel yanmaz)
+const IDLE=20000;let touched=Date.now(),saving=false;
+function saver(on){if(on===saving)return;saving=on;$('#saver').hidden=!on;$('#phone').classList.toggle('saving',on);if(!on){touched=Date.now();update()}}
+const put=(q,t)=>{const e=$(q);if(e.textContent!==t)e.textContent=t};
+function saverDraw(){put('#sKm',km(live.m)+' km');put('#sTime',clock(live.sec));put('#sMore',`Tempo ${pace(live.sec,live.m)} /km, ${kcal(live.sec,live.m)} kcal`);put('#sMode',live.plan?modeText():'');
+  const m=Math.floor(live.sec/60)%4;$('#saver').style.paddingTop=m*14+'px'} // yazı ekranda iz bırakmasın
+for(const ev of ['pointerdown','input'])document.addEventListener(ev,()=>{touched=Date.now()},{passive:true,capture:true});
+$('#saver').addEventListener('click',e=>{e.stopPropagation();saver(false)});
 function update(){if(screen!=='run')return;
+  saver(live.state===1&&prefs.pil!==false&&(saving||Date.now()-touched>IDLE));
+  if(saving){saverDraw();return}
   const lap=live.m%1000,p=$('#lap');
   p.style.transition=lap<lastLap?'none':'';lastLap=lap;
   p.style.strokeDasharray=live.m?`${lap/10} 101`:'0 101';
@@ -430,6 +444,7 @@ $('#phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(d.n)play('tab');else if(!['go','end','del'].includes(d.a))play('tap');
   if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d*(PLAN.find(x=>x[0]===k)?.[5]||1))}else if(d.l){peek=+d.l;$('#boga').innerHTML=bullCard()}else if(d.n)go(d.n);else if(d.fix)N.fix(d.fix);else if(d.p){prefs.aralik=d.p==='1';save('bf_prefs',prefs);planUpdate()}else if(d.t){const r=runs().find(x=>x.date===+d.t);go('hist');sel=r;render()}else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
 $('#phone').addEventListener('input',e=>{const d=e.target.closest('.dial');if(d&&prefs[d.dataset.k]!==+e.target.value){setPref(d.dataset.k,+e.target.value);tick()}
+  if('pil' in e.target.dataset){prefs.pil=e.target.checked;save('bf_prefs',prefs);play('tap')}
   if('card' in e.target.dataset){prefs.kart=e.target.checked;save('bf_prefs',prefs);N.card(prefs.kart);play('tap')}
   if('all' in e.target.dataset){prefs.sus=!e.target.checked;save('bf_prefs',prefs);N?.mute?.(prefs.sus);$('#tapSw').hidden=prefs.sus;play('tap')}
   if('snd' in e.target.dataset){prefs.ses=e.target.checked;save('bf_prefs',prefs);play('tap')}});
