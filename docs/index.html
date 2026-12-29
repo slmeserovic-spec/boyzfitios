@@ -102,6 +102,7 @@ h1{font-size:25px;font-weight:600;padding:22px 20px 12px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}#phone .chips button{min-height:44px;max-width:100%;padding:0 18px;border-radius:22px;background:var(--raise);font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#phone .chips [aria-pressed=true]{background:var(--accent);color:#fff}
 .who label{display:flex;align-items:center;gap:14px;margin-top:14px;font-size:17px}.who input{flex:1;min-width:0;height:48px;padding:0 16px;border:1px solid #4a5258;border-radius:14px;background:#1f2428;color:var(--fg);font:inherit}.who .del{margin-top:10px}
 .sex{padding:2px 0 16px;border-bottom:1px solid var(--line);font-size:17px}
+.sex.kind{padding:0 0 12px;border:0}.sex.kind div{margin-top:0}
 .sex div{display:flex;gap:4px;margin-top:10px;padding:4px;border-radius:28px;background:#1f2428}
 #phone .sex button{flex:1;min-height:48px;border-radius:24px;font-size:16px;color:var(--mute)}
 #phone .sex button[aria-pressed=true]{background:#3a4147;color:var(--fg);font-weight:600}
@@ -191,7 +192,7 @@ const load=(k,d)=>{try{return JSON.parse(N?N.get(k):localStorage.getItem(k))??d}
 const save=(k,v)=>{try{const j=JSON.stringify(v);N?N.put(k,j):localStorage.setItem(k,j)}catch(e){}};
 const prefs=load('bf_prefs',{kilo:70,boy:175,yas:20});prefs.hedef??=3;prefs.kos??=120;prefs.yuru??=60;prefs.tekrar??=8;
 // Kişiler: seçili kişinin bilgileri doğrudan prefs'te, diğerlerininki prefs.kisiler içinde durur. Koşular kim ile ayrılır
-const OWN=['kilo','boy','yas','cins','hedef','aralik','kos','yuru','tekrar'],NEW={kilo:70,boy:175,yas:20,cins:'',hedef:3,aralik:false,kos:120,yuru:60,tekrar:8};
+const OWN=['kilo','boy','yas','cins','hedef','aralik','kos','yuru','tekrar','hayvan'],NEW={hayvan:'boga',kilo:70,boy:175,yas:20,cins:'',hedef:3,aralik:false,kos:120,yuru:60,tekrar:8};
 prefs.kisiler??=[{id:1,ad:'Ben'}];prefs.kim??=1;
 const who=()=>prefs.kisiler.find(p=>p.id===prefs.kim);
 const myRuns=()=>load('bf_runs',[]).filter(r=>(r.kim||1)===prefs.kim);
@@ -271,11 +272,28 @@ const FACE=[['h','e',[[52,57],[83,58],[68,71],[49,68]]],['h','l',[[23,17],[40,25
 const NECK=[[0,200],[20,196],[40,182],[53,156],[60,86]],HOLE=[[88,95],[96,138],[108,172],[126,198],[146,220]],VEST=[...NECK,...HOLE,[158,252],[165,312],[0,312]];
 const FOLD=[[[136,216],[112,240],[60,248],[6,238],[6,228],[58,235],[104,225],[127,203]],[[6,268],[48,272],[50,277],[6,274]],[[118,250],[126,246],[134,312],[120,312]]];
 const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')).join('');
-const bulls=[];
+// Üç karakter: gövde ve atlet ortak, baş ile renkler ayrı. m: seviyeyle büyüyen yele
+const LION=[['m','M',[[0,-34],[16,-22],[30,-36],[42,-14],[62,-18],[64,4],[84,10],[76,32],[94,48],[78,64],[90,88],[70,96],[74,122],[52,124],[48,150],[28,146],[16,168],[0,158]]],
+  ['m','N',[[0,-14],[20,-8],[34,4],[54,10],[58,32],[70,48],[62,70],[66,90],[50,104],[46,124],[28,130],[0,142]]],
+  ['h','r',[[30,16],[40,-4],[56,-6],[66,8],[60,26],[46,36]]],['h','M',[[42,14],[47,4],[56,4],[57,14],[49,24]]],
+  ['h','r',[[0,10],[22,12],[40,26],[48,50],[46,74],[36,96],[30,118],[16,134],[0,138]]],['h','d',[[48,50],[46,74],[36,96],[30,118],[24,104],[30,84],[38,66]]],
+  ['h','l',[[0,18],[11,30],[13,60],[17,86],[0,86]]],['h','k',[[8,63],[43,42],[42,58],[30,69],[14,71]]],['h','w',[[18,65],[36,54],[31,63],[22,67]]],
+  ['h','w',[[0,86],[17,86],[33,98],[33,113],[18,124],[0,124]]],['h','g',[[0,117],[17,118],[33,106],[33,113],[18,124],[0,124]]],
+  ['h','M',[[0,124],[18,124],[11,142],[0,150]]],['h','k',[[0,83],[18,83],[14,94],[3,101],[3,109],[20,115],[19,119],[0,113]]]];
+const BEAR=[['h','r',[[28,14],[30,-10],[44,-22],[62,-18],[72,-2],[68,18],[54,32]]],['h','M',[[42,8],[44,-6],[54,-10],[62,-1],[58,14],[50,18]]],
+  ['h','r',[[0,-4],[24,-2],[46,12],[60,38],[62,68],[54,94],[38,114],[22,134],[0,140]]],['h','d',[[60,38],[62,68],[54,94],[38,114],[30,104],[42,86],[49,62]]],
+  ['h','l',[[0,4],[13,14],[11,48],[0,60]]],['h','k',[[10,62],[41,47],[41,61],[30,70],[15,72]]],['h','w',[[19,66],[35,57],[31,65],[23,68]]],
+  ['h','u',[[0,72],[18,74],[34,90],[36,110],[22,128],[0,130]]],['h','q',[[0,121],[20,118],[35,102],[36,110],[22,128],[0,130]]],
+  ['h','k',[[0,74],[20,76],[18,88],[4,98],[4,105],[19,112],[18,116],[0,110]]]];
+const KIND={boga:['Boğa',LV.map(l=>l[0]),{r:'#df4a4e',d:'#a8323a',l:'#f0787a',v:'#8c2a31'}],
+  aslan:['Aslan',['Yavru Aslan','Genç Aslan','Avcı Aslan','Aslan','Azılı Aslan','Efsane Aslan'],{r:'#e3a33c',d:'#b06f1f',l:'#f4c878',v:'#8a5214',M:'#7d3518',N:'#a94c1f'},LION],
+  ayi:['Ayı',['Yavru Ayı','Genç Ayı','Boz Ayı','Ayı','Azılı Ayı','Efsane Ayı'],{r:'#94603c',d:'#65402a',l:'#b98459',v:'#4d2f1e',M:'#573623',u:'#dcb78f',q:'#b88f69'},BEAR]};
+const kind=()=>KIND[prefs.hayvan]?prefs.hayvan:'boga',title=i=>KIND[kind()][1][i];
+const drawn={};
 function bull(i,cls='',half=300){
-  if(!bulls[i]){const[,,w,arm,neck,horn,def]=LV[i],gold=i===5;
-    const C={k:'#0c0e10',r:'#df4a4e',d:mix('#df4a4e','#a8323a',.35+.65*def),l:mix('#df4a4e','#f0787a',def),w:'#f6f4f1',g:'#c9c6c2',e:'#7d262d'};
-    const at=(g,[x,y])=>g==='b'?[36+(x-36)*horn,34+(y-34)*horn]:g==='v'?[w*(Math.min(x,108)+Math.max(0,x-108)*arm),y<122?122-(122-y)*neck:y]:[x,y];
+  const kd=kind(),bulls=drawn[kd]??=[];if(!bulls[i]){const X=KIND[kd][2],[,,w,arm,neck,horn,def]=LV[i],gold=i===5;
+    const C={...X,k:'#0c0e10',d:mix(X.r,X.d,.35+.65*def),l:mix(X.r,X.l,def),w:'#f6f4f1',g:'#c9c6c2',e:'#7d262d'};
+    const mane=.55+.45*horn,at=(g,[x,y])=>g==='m'?[x*mane,70+(y-70)*mane]:g==='b'?[36+(x-36)*horn,34+(y-34)*horn]:g==='v'?[w*(Math.min(x,108)+Math.max(0,x-108)*arm),y<122?122-(122-y)*neck:y]:[x,y];
     const d=(p,m)=>'M'+p.map(([x,y])=>(m*x).toFixed(1)+' '+y.toFixed(1)).join('L')+'Z';
     let out='',ink='',skin='',vest='';
     const line=(p,m)=>'M'+p.map(a=>at('v',a)).map(([x,y])=>(m*x).toFixed(1)+' '+y.toFixed(1)).join('L'),two=p=>line(p,1)+line(p,-1);
@@ -284,24 +302,24 @@ function bull(i,cls='',half=300){
     for(let x=4;x<200;x+=8){const ys=V.flatMap(([ax,ay],i)=>{const[bx,by]=V[(i+1)%V.length];return ax<=x!==bx<=x?[ay+(x-ax)*(by-ay)/(bx-ax)]:[]}).sort((a,b)=>a-b);
       for(let i=0;i+1<ys.length;i+=2)for(const m of[1,-1])rib+=`M${m*x} ${ys[i].toFixed(1)}V${ys[i+1].toFixed(1)}`}
     vest=`<path d="${two(VEST)}" fill="#0c0e10" stroke="#0c0e10" stroke-width="7"/><path d="${two(VEST)}" fill="#f4f2ee" stroke="#f4f2ee" stroke-width="1"/><path class="rib" d="${rib}" stroke="#d3cfc8" stroke-width="2.2"/><path d="${FOLD.map(p=>two(p)+'').join('')}" fill="#8f8a83" opacity="${(.12+.4*def).toFixed(2)}"/><path d="${two(NECK)+two(HOLE)}" fill="none" stroke="#fff" stroke-width="6"/><path d="${two(NECK.map(([x,y])=>[x+(x?6:0),y+5]))+two(HOLE.map(([x,y])=>[x-6,y+3]))}" fill="none" stroke="#bdb8b0" stroke-width="1.5"/>`;
-    if(i>3)vest=`<path d="${two([[230,230],[223,248],[231,266],[222,292]])+two([[204,240],[198,256],[206,274]])}" fill="none" stroke="#8c2a31" stroke-width="3.5"/>`+vest;
+    if(i>3)vest=`<path d="${two([[230,230],[223,248],[231,266],[222,292]])+two([[204,240],[198,256],[206,274]])}" fill="none" stroke="${X.v}" stroke-width="3.5"/>`+vest;
     if(gold)vest+=`<path d="${two([[46,150],[34,176],[16,194],[0,200]])}" fill="none" stroke="#0c0e10" stroke-width="13"/><path d="${two([[46,150],[34,176],[16,194],[0,200]])}" fill="none" stroke="#f2c14e" stroke-width="7" stroke-dasharray="8 3"/><path d="M0 192L17 209L0 234L-17 209Z" fill="#f2c14e" stroke="#0c0e10" stroke-width="4"/><path d="M0 192L17 209L0 234Z" fill="#c08a24"/>`;
-    const at0=BULL.findIndex(([g])=>g!=='v'),PARTS=[...BULL.slice(0,5),...MORE.slice(0,2),...BULL.slice(5,at0),...MORE.slice(2),0,...BULL.slice(at0),...FACE];
+    const at0=BULL.findIndex(([g])=>g!=='v'),PARTS=[...BULL.slice(0,5),...MORE.slice(0,2),...BULL.slice(5,at0),...MORE.slice(2),0,...(KIND[kd][3]||[...BULL.slice(at0),...FACE])];
     for(const part of PARTS){if(!part){out+=vest;continue}const[g,c,p]=part;const q=p.map(a=>at(g,a)),both=d(q,1)+d(q,-1),col=g==='b'&&gold?(c==='w'?'#f2c14e':'#c08a24'):C[c],join=g==='v'&&c!=='k'?(1-def)*9:q[0][0]===0?1:0;
       if(c!=='l')ink+=both;out+=`<path d="${both}" fill="${col}"${join?` stroke="${col}" stroke-width="${join.toFixed(1)}"`:''}/>`}
     bulls[i]=`<path d="${ink}" fill="#0c0e10" stroke="#0c0e10" stroke-width="16" stroke-miterlimit="2"/>${out}`}
-  return `<svg class="bull ${cls}" viewBox="${-half} -82 ${2*half} 382" preserveAspectRatio="xMidYMax" role="img" aria-label="${LV[i][0]}">${bulls[i]}</svg>`}
+  return `<svg class="bull ${cls}" viewBox="${-half} -82 ${2*half} 382" preserveAspectRatio="xMidYMax" role="img" aria-label="${title(i)}">${bulls[i]}</svg>`}
 const fit=i=>Math.max(130,LV[i][2]*(108+132*LV[i][3])+10);
 const lvl=m=>LV.findLastIndex(l=>m>=l[1]*1000);
 const total=(own=runs().filter(x=>!x.demo))=>(own.length?own:runs()).reduce((t,x)=>t+x.m,0);
 let peek=null,up=null;
 const dn=m=>n1(Math.floor(m/100)/10,1),left=(k,m)=>n1(Math.ceil((k*1000-m)/100)/10,1);
 function bullCard(){const m=total(),now=lvl(m),i=peek??now,next=LV[now+1],k=next?(m/1000-LV[now][1])/(next[1]-LV[now][1]):1;
-  return `<div class="hero">${bull(i,i>now?'far':'')}</div><div class="lvl"><span class="num">${LV[i][0]}</span><span class="lab">${i+1}. seviye</span></div>
+  return `<div class="sex kind" role="group" aria-label="Karakter"><div>${Object.entries(KIND).map(([k,[l]])=>`<button data-h="${k}" aria-pressed="${k===kind()}">${l}</button>`).join('')}</div></div><div class="hero">${bull(i,i>now?'far':'')}</div><div class="lvl"><span class="num">${title(i)}</span><span class="lab">${i+1}. seviye</span></div>
   <div class="bar" role="img" aria-label="Sonraki seviyeye ilerleme yüzde ${Math.floor(k*100)}"><i style="width:${(k*100).toFixed(1)}%"></i></div>
-  <div class="lab">${i>now?`Toplam ${LV[i][1]} km koşunca açılır, ${left(LV[i][1],m)} km kaldı`:next?`Toplam ${dn(m)} km. ${next[0]} olmana ${left(next[1],m)} km kaldı`:`Toplam ${dn(m)} km. En üst seviyedesin`}</div>
-  <div class="herd">${LV.map((l,j)=>`<button data-l="${j}" aria-label="${j+1}. seviye, ${l[0]}" aria-pressed="${j===i}" class="${j>now?'off':''}">${bull(j,'',fit(j))}</button>`).join('')}</div>`}
-const upView=()=>`<div class="up"><div class="lab">${up+1}. seviye</div><h2>${LV[up][0]} oldun</h2>${bull(up,'pop',fit(up))}<p class="lab">${LV[up+1]?`Sıradaki: ${LV[up+1][0]}, toplam ${LV[up+1][1]} km`:'En üst seviyeye ulaştın'}</p><button class="cta" data-a="next">Devam</button></div>`;
+  <div class="lab">${i>now?`Toplam ${LV[i][1]} km koşunca açılır, ${left(LV[i][1],m)} km kaldı`:next?`Toplam ${dn(m)} km. ${title(now+1)} olmana ${left(next[1],m)} km kaldı`:`Toplam ${dn(m)} km. En üst seviyedesin`}</div>
+  <div class="herd">${LV.map((l,j)=>`<button data-l="${j}" aria-label="${j+1}. seviye, ${title(j)}" aria-pressed="${j===i}" class="${j>now?'off':''}">${bull(j,'',fit(j))}</button>`).join('')}</div>`}
+const upView=()=>`<div class="up"><div class="lab">${up+1}. seviye</div><h2>${title(up)} oldun</h2>${bull(up,'pop',fit(up))}<p class="lab">${LV[up+1]?`Sıradaki: ${title(up+1)}, toplam ${LV[up+1][1]} km`:'En üst seviyeye ulaştın'}</p><button class="cta" data-a="next">Devam</button></div>`;
 const DIAL=[['hedef','Haftalık hedef','gün',1,7],['kilo','Kilo','kg',30,200],['boy','Boy','cm',120,220],['yas','Yaş','',10,90]];
 // Haftalık hedef: pazartesiden pazara, koşulan farklı gün sayısı
 const monday=(t,back=0)=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7-7*back);return+d};
@@ -361,7 +379,7 @@ function dials(){
 function profUpdate(){
   dials();
   $('#boga').innerHTML=bullCard();
-  document.querySelectorAll('.sex button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===(prefs.cins||'')));
+  document.querySelectorAll('.sex [data-c]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===(prefs.cins||'')));
   // Kendi koşuların varsa yalnızca onlar, yoksa örnekler; güncel profille hesaplanır
   const all=runs(),own=all.filter(x=>!x.demo),use=own.length?own:all;
   $('#avg').textContent=use.length?Math.round(use.reduce((t,x)=>t+kcal(x.sec,x.m),0)/use.length):'–';
@@ -466,7 +484,7 @@ const ACT={
 const busy=()=>live.state&&(toast('Koşu sürerken kişi değiştirilemez'),true);
 $('#phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.n)play('tab');else if(!['go','end','del'].includes(d.a))play('tap');
-  if(d.k){if(+d.k!==prefs.kim&&!busy()){pick(+d.k);render();toast(who().ad+' seçildi')}}else if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate();saved()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d*(PLAN.find(x=>x[0]===k)?.[5]||1))}else if(d.l){peek=+d.l;$('#boga').innerHTML=bullCard()}else if(d.n)go(d.n);else if(d.fix)N.fix(d.fix);else if(d.p){prefs.aralik=d.p==='1';save('bf_prefs',prefs);planUpdate()}else if(d.t){const r=runs().find(x=>x.date===+d.t);go('hist');sel=r;render()}else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
+  if(d.k){if(+d.k!==prefs.kim&&!busy()){pick(+d.k);render();toast(who().ad+' seçildi')}}else if(d.h){prefs.hayvan=d.h;peek=null;save('bf_prefs',prefs);$('#boga').innerHTML=bullCard();saved()}else if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate();saved()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d*(PLAN.find(x=>x[0]===k)?.[5]||1))}else if(d.l){peek=+d.l;$('#boga').innerHTML=bullCard()}else if(d.n)go(d.n);else if(d.fix)N.fix(d.fix);else if(d.p){prefs.aralik=d.p==='1';save('bf_prefs',prefs);planUpdate()}else if(d.t){const r=runs().find(x=>x.date===+d.t);go('hist');sel=r;render()}else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
 $('#phone').addEventListener('input',e=>{const d=e.target.closest('.dial');if(d&&prefs[d.dataset.k]!==+e.target.value){setPref(d.dataset.k,+e.target.value);tick()}
   if(e.target.id==='ad'){who().ad=e.target.value.trim();save('bf_prefs',prefs);$('#chips').innerHTML=chips();saved()}
   if('pil' in e.target.dataset){prefs.pil=e.target.checked;save('bf_prefs',prefs);play('tap')}
