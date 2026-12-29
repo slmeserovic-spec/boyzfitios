@@ -139,6 +139,8 @@ h1{font-size:25px;font-weight:600;padding:22px 20px 12px}
 #phone .mode{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:44px;margin:-6px 0 6px;font-size:16px;color:var(--mute);border-radius:22px}
 .mode svg.i{width:18px;height:18px}#phone .mode.hot,#phone .mode.cool{color:#fff;font-weight:600;background:#a8323a;pointer-events:none}#phone .mode.cool{background:#343c43}.hot svg,.cool svg{display:none}
 #phone .pro>.cta{width:100%;margin-top:18px}#planSum{margin-top:14px;line-height:1.5}
+.check:not(:empty){padding:18px 0 14px;border-bottom:1px solid var(--line)}.check h2{font-size:17px;font-weight:600;margin:0 0 4px}.check p{line-height:1.5;margin:0 0 6px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.check div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;font-size:16px}.check b{font-weight:500;color:var(--mute)}#phone .check button{min-height:44px;padding:0 18px;border-radius:22px;background:var(--accent);color:#fff;font-weight:600}
 .herd{display:flex;gap:6px;margin:14px 0 18px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 #phone .herd button{flex:1;min-width:0;height:52px;border-radius:10px;background:#1f2428;overflow:hidden;display:flex;align-items:flex-end}
 #phone .herd button[aria-pressed=true]{background:#3a4147}
@@ -305,10 +307,17 @@ function planUpdate(){dials();document.querySelectorAll('.kind button').forEach(
 const n1=(x,d=0)=>x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const sgn=(d,l)=>`<button data-d="${d}" aria-label="${l}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14${d>0?'M12 5v14':''}"/></svg></button>`;
 const dial=([k,l,u,a,b,st=1])=>`<div class="dial" data-k="${k}"><div class="r"><span>${l}</span><span><span class="num"></span><small>${u}</small></span></div><div class="c">${sgn(-1,l+' azalt')}<input type="range" min="${a}" max="${b}" step="${st}" aria-label="${l}">${sgn(1,l+' artır')}</div></div>`;
+// Android: kaydın ekran kapalıyken sürmesi için gerekenler
+const CHECK=[['konum','Kesin konum izni'],['bildirim','Bildirim izni, kilit ekranı için'],['pil','Pil kısıtlaması kaldırılmış'],['tasarruf','Pil tasarrufu modu kapalı']];
+function checkCard(){if(!N?.check)return'';const c=JSON.parse(N.check()),bad=CHECK.filter(([k])=>!c[k]).length;
+  return `<h2>Arka planda çalışma</h2><p class="lab">${bad?`${bad} ayar eksik, ekran kapanınca kayıt durabilir`:'Ayarların hepsi tamam'}</p>${CHECK.map(([k,l])=>`<div><span>${l}</span>${c[k]?'<b>Tamam</b>':`<button data-fix="${k}">Düzelt</button>`}</div>`).join('')}
+  <p class="lab">Telefon: ${esc(c.telefon)}${c.kapanma?'<br>Son kapanma: '+esc(c.kapanma):''}${c.hata?'<br>Son hata: '+esc(c.hata):''}${c.olcum?'<br>Son koşu: '+esc(c.olcum):''}</p>`}
+const esc=s=>String(s).replace(/[&<>"]/g,x=>'&#'+x.charCodeAt(0)+';');
 const profView=()=>`<h1>Profil</h1><div class="scroll pro"><section id="boga"></section>${dial(DIAL[0])}${recCard()}<div class="avg"><div class="lab">Koşu başına ortalama</div><span class="num" id="avg"></span><small>kcal</small><div class="lab" id="avgN"></div></div><div class="sex" role="group" aria-label="Cinsiyet">Cinsiyet<div>${Object.entries(CINS).map(([k,[l]])=>`<button data-c="${k}">${l}</button>`).join('')}</div></div>
   ${DIAL.slice(1).map(dial).join('')}
   <label class="sw"><span>Uygulama sesleri<small>Dokunma, kilometre ve koş, yürü anonsları</small></span><input type="checkbox" role="switch" data-all ${prefs.sus?'':'checked'}></label>
   <label class="sw" id="tapSw" ${prefs.sus?'hidden':''}>Dokunma sesleri<input type="checkbox" role="switch" data-snd ${prefs.ses===false?'':'checked'}></label>
+  <section class="check" id="check">${checkCard()}</section>
   <details class="how"><summary>Nasıl hesaplıyoruz?<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p id="c0"></p><ol>
   <li><b>Dinlenirken yaktığın.</b> Cinsiyet, kilo, boy ve yaşından günlük temel enerjin bulunur.<span class="calc" id="c1"></span></li>
   <li><b>Koşunun zorluğu.</b> Hızın, dinlenmenin kaç katı enerji harcadığını belirler.<span class="calc" id="c2"></span></li>
@@ -405,12 +414,12 @@ const ACT={
   del(){play('del');save('bf_runs',load('bf_runs',[]).filter(r=>r.date!==sel.date));go('hist');toast('Koşu silindi')}};
 $('#phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.n)play('tab');else if(!['go','end','del'].includes(d.a))play('tap');
-  if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d*(PLAN.find(x=>x[0]===k)?.[5]||1))}else if(d.l){peek=+d.l;$('#boga').innerHTML=bullCard()}else if(d.n)go(d.n);else if(d.p){prefs.aralik=d.p==='1';save('bf_prefs',prefs);planUpdate()}else if(d.t){const r=runs().find(x=>x.date===+d.t);go('hist');sel=r;render()}else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
+  if(d.c!==undefined){prefs.cins=d.c;save('bf_prefs',prefs);profUpdate()}else if(d.d){const k=b.closest('.dial').dataset.k;setPref(k,prefs[k]+ +d.d*(PLAN.find(x=>x[0]===k)?.[5]||1))}else if(d.l){peek=+d.l;$('#boga').innerHTML=bullCard()}else if(d.n)go(d.n);else if(d.fix)N.fix(d.fix);else if(d.p){prefs.aralik=d.p==='1';save('bf_prefs',prefs);planUpdate()}else if(d.t){const r=runs().find(x=>x.date===+d.t);go('hist');sel=r;render()}else if(d.r){sel=runs()[d.r];render()}else if(d.a)ACT[d.a]()});
 $('#phone').addEventListener('input',e=>{const d=e.target.closest('.dial');if(d&&prefs[d.dataset.k]!==+e.target.value){setPref(d.dataset.k,+e.target.value);tick()}
   if('all' in e.target.dataset){prefs.sus=!e.target.checked;save('bf_prefs',prefs);N?.mute?.(prefs.sus);$('#tapSw').hidden=prefs.sus;play('tap')}
   if('snd' in e.target.dataset){prefs.ses=e.target.checked;save('bf_prefs',prefs);play('tap')}});
 $('#demo').onchange=()=>{if(screen==='hist')go('hist');if(screen==='prof')profUpdate()};
-if(N){N.mute?.(!!prefs.sus);take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>document.hidden||sync())}
+if(N){N.mute?.(!!prefs.sus);take(JSON.parse(N.poll(0,0)));setInterval(sync,1000);document.addEventListener('visibilitychange',()=>{if(document.hidden)return;sync();if($('#check'))$('#check').innerHTML=checkCard()})}
 else setInterval(()=>{if(live.state!==1)return;const k=Math.floor(live.m/1000);for(let i=$('#fast').checked?60:1;i--;)step(live);
   const n=Math.floor(live.m/1000);if(n>k)lapDone(),chime(),toast(`${n}. kilometre tamam, tempo ${pace(live.sec,live.m)}`);
   if(live.plan){const c=phase(live.plan,live.sec);if(c!==cue){cue=c;chime(c%2&&c!==2*live.plan[2]-1);toast(c===2*live.plan[2]-1?'Aralıklar bitti':c%2?'Yürü':'Koş')}}update()},1000);

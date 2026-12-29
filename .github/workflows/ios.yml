@@ -8,7 +8,10 @@ permissions:
   contents: read
 jobs:
   ipa:
-    runs-on: macos-15-intel # arm64 Mac sirasi cok uzun
+    strategy: # hangi Mac once bosalirsa; biri yeter
+      fail-fast: false
+      matrix: { mac: [macos-14, macos-15, macos-15-intel, macos-26] }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 30
     defaults: { run: { working-directory: ios } }
     steps:
@@ -22,9 +25,10 @@ jobs:
           test -d Payload/BoyzFit.app/PlugIns/BoyzFitWidget.appex
           zip -qry BoyzFit.ipa Payload
       - uses: actions/upload-artifact@v4
-        with: { name: BoyzFit-ipa, path: ios/BoyzFit.ipa, if-no-files-found: error }
+        with: { name: "BoyzFit-ipa-${{ matrix.mac }}", path: ios/BoyzFit.ipa, if-no-files-found: error }
   deneme:
     needs: ipa
+    if: ${{ !cancelled() }}
     runs-on: macos-latest
     timeout-minutes: 30
     defaults: { run: { working-directory: ios } }
