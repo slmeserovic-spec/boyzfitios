@@ -14,10 +14,6 @@
     const [run, walk, reps] = plan, s = seconds(), c = run + walk;
     return !reps ? -1 : s >= reps * c - walk ? 2 * reps - 1 : 2 * Math.floor(s / c) + (s % c >= run ? 1 : 0);
   }
-  function announce(text) {
-    if (muted) return;
-    window.chime?.(); setTimeout(() => say(text), 700);
-  }
   setInterval(() => {
     const n = phase();
     if (state !== 1 || (document.hidden && !card) || n === cue) return;
@@ -45,9 +41,6 @@
       if (!on && lock) { const l = lock; lock = null; await l.release(); }
     } catch (e) {}
   }
-  function say(text) {
-    try { const u = new SpeechSynthesisUtterance(text); u.lang = 'tr-TR'; speechSynthesis.speak(u); } catch (e) {}
-  }
   // iPhone kilitliyken konum vermez: süre saatten sayılır, mesafe iki konum arasındaki düz çizgidir
   const FAST = 7; // m/sn; bundan hızlısı koşu değildir
   function bridge(now, p) {
@@ -72,10 +65,7 @@
     while (d > 0 && meters >= 1000 * (laps.length + 1)) laps.push(Math.round((lastAt + (at - lastAt) * (1000 * (laps.length + 1) - from) / d) * 10) / 10);
     lastAt = at; segments.at(-1).push(p);
     const n = Math.floor(meters / 1000);
-    if (n > before) {
-      const pace = Math.floor(seconds() / (meters / 1000));
-      announce(`${n} kilometre. Tempo ${Math.floor(pace / 60)} dakika ${pace % 60} saniye.`);
-    }
+    if (n > before && !muted) window.chime?.(); // yalnızca ses, konuşma yok
     if (now - savedAt > 5000) keep();
   }
   // Kilit ekranı: iPhone web sayfasına canlı bildirim vermez, ama ses çalan sayfanın kartını gösterir.
@@ -175,13 +165,12 @@
     put,
     poll,
     card(on) { card = on; yielded = false; showCard(); },
-    mute(on) { muted = on; if (on) try { speechSynthesis.cancel(); } catch (e) {} },
+    mute(on) { muted = on; },
     plan(run, walk, reps) { if (state === 0) plan = run > 0 && walk > 0 ? [run, walk, reps] : [0, 0, 0]; },
     toggle() {
       window.readySound?.();
       if (state === 1) { banked += Date.now() - since; state = 2; awake(false); keep(); showCard(); return 'ok'; }
       if (denied) { listen(); return 'izin'; }
-      if (state === 0) say(' '); // iPhone konuşmaya ilk kez dokunuşla izin verir
       segments.push([]); last = null; since = lastSeen = Date.now(); state = 1;
       awake(true); keep(); showCard();
       return 'ok';
