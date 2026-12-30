@@ -289,8 +289,6 @@ const BEAR=[['h','r',[[28,14],[30,-10],[44,-22],[62,-18],[72,-2],[68,18],[54,32]
   ['h','k',[[0,74],[20,76],[18,88],[4,98],[4,105],[19,112],[18,116],[0,110]]]];
 // Kadın karakterler: aynı gövdenin daha ince hali, sporcu sütyeni ve gövdeye işlenen desen
 const spot=(g,x,y,z=1)=>[[g,'M',[[-9,-2],[-4,-8],[4,-7],[9,-1],[6,7],[-3,8]].map(([a,b])=>[x+a*z,y+b*z])],...(z<.8?[]:[[g,'N',[[-3,-1],[2,-3],[4,1],[-1,4]].map(([a,b])=>[x+a*z,y+b*z])]])];
-const STRIPE=[[[150,124],[166,123],[160,150],[148,168],[150,146]],[[186,130],[200,142],[184,170],[166,190],[178,162]],[[214,160],[220,182],[200,196],[178,200],[200,182]],[[240,228],[241,246],[214,246],[186,238],[212,236]],[[242,262],[240,276],[212,272],[180,258],[210,262]],[[230,292],[222,303],[204,296],[190,284],[212,288]],[[160,252],[163,264],[136,266],[112,260],[136,258]],[[168,278],[171,292],[142,288],[114,280],[140,279]],[[104,104],[118,112],[110,126],[98,136],[102,118]]].map(p=>['v','M',p]);
-const SPOTS=[[158,138],[188,146],[206,172],[176,176],[194,198,.8],[212,226],[230,250],[204,256],[222,282],[196,284,.8],[140,266],[154,292],[122,292,.8],[114,112,.8]].flatMap(a=>spot('v',...a));
 const LASH=['h','k',[[40,47],[55,36],[47,56]]];
 const ZEBRA=[['h','r',[[18,4],[22,-28],[36,-52],[50,-34],[49,-8],[38,14]]],['h','M',[[30,-4],[31,-24],[37,-37],[43,-28],[41,-6]]],
   ['h','r',[[0,-4],[22,0],[42,18],[48,44],[42,76],[34,104],[34,126],[22,144],[0,146]]],['h','d',[[48,44],[42,76],[34,104],[26,94],[30,78],[40,58]]],
@@ -310,41 +308,63 @@ const CAT=[['h','r',[[12,10],[24,-24],[34,-52],[50,-14],[62,24],[48,38]]],['h','
   LASH,['h','k',[[8,64],[44,42],[45,60],[32,72],[14,73]]],['h','G',[[17,66],[38,52],[37,62],[26,69]]],['h','k',[[27,59],[31,57],[31,67],[27,68]]],
   ['h','w',[[0,88],[14,87],[28,97],[27,109],[14,120],[0,120]]],['h','g',[[0,114],[14,113],[27,103],[27,109],[14,120],[0,120]]],
   ['h','q',[[0,84],[12,84],[8,92],[0,96]]],['h','k',[[0,95],[3,97],[3,104],[16,107],[15,111],[0,109]]],['h','l',[[26,99],[68,90],[27,102]]],['h','l',[[26,105],[68,107],[26,108]]]];
-// Sütyenin açıkta bıraktığı yerler: yaka içi, köprücük, bel
-const SKIN=[['v','r',[[0,150],[62,150],[62,236],[0,236]]],['v','d',[[8,160],[46,152],[54,158],[14,168]]],['v','r',[[56,240],[158,240],[128,276],[130,312],[54,312]]],['v','d',[[104,240],[158,240],[128,276],[130,312],[112,312],[112,276]]]];
-const BNECK=[[0,186],[20,182],[42,168],[56,144],[64,88]],BHOLE=[[88,95],[94,136],[106,170],[124,198],[146,220]],BRA=[...BNECK,...BHOLE,[155,241],[0,250]];
+// Kadın gövdesi genişlemez: omuz yuvarlanır, bel incelir, kaslar belirginleşir.
+// omuz yarı eni, bel, kalça, kanat, kol kalınlığı, pazı
+const SHAPE=[[77,57,64,62,16,0],[83,54,67,66,18,1],[90,51,71,70,20.5,3],[97,48,75,75,23,5.5],[104,46,79,80,25.5,8],[109,44,82,84,28,10]];
+function her(i,mark){const[S,W,H,L,A,B]=SHAPE[i],a=A/2,c=S-4,v=(k,...p)=>['v',k,p];
+  const body=[v('r',[0,108],[22,108],[25,128],[S-28,139],[S-14,158],[L+4,182],[L,204],[W+3,234],[W,250],[H-6,270],[H,292],[H,312],[0,312]),
+    v('d',[0,122],[25,118],[27,132],[16,146],[0,142]),v('d',[8,150],[36,143],[S-30,141],[S-32,146],[36,150],[12,157]),
+    v('d',[L+3,184],[L,204],[W+3,234],[W,250],[H-6,270],[W-9,252],[W-7,234],[L-13,210]),
+    v('l',[14,222],[W*.44,221],[W*.42,228],[14,229]),
+    v('a',[0,218],[1.7,218],[1.7,270],[0,274]),...[232,244.5,257].map(y=>v('a',[2,y],[W*.44,y-3],[W*.44,y],[2,y+3.2])),
+    v('a',[W*.47,218],[W*.55,218],[W*.51,250],[W*.36,272],[W*.31,272],[W*.44,248]),
+    v('a',[W-5,250],[W-2,256],[W*.62,274],[W*.6,269]),...[212,220].map(y=>v('a',[L-6,y-4],[L-7,y],[L-20,y+5],[L-19,y+1]))];
+  const limb=[v('r',[c-a+1,234],[c+a,230],[c+a+3+B*.3,248],[c+a,280],[c+a-4,312],[c-a+5,312],[c-a+2,280],[c-a-1,250]),
+    v('d',[c-a+1,234],[c-a+7,236],[c-a+8,280],[c-a+10,312],[c-a+5,312],[c-a+2,280],[c-a-1,250]),
+    v('r',[c-a,176],[c+a+2,172],[c+a+3+B,202],[c+a,232],[c-a+2,236],[c-a-B*.6,206]),
+    v('d',[c-a,176],[c-a+6,180],[c-a+7,208],[c-a+8,235],[c-a+2,236],[c-a-B*.6,206]),v('l',[c+1,192],[c+a+B*.6,194],[c+a+B*.7,206],[c+2,218]),
+    v('r',[S-30,142],[S-14,136],[S+2,140],[S+9+B*.7,152],[S+9+B,170],[S+1,190],[S-9,196],[S-18,184],[S-26,164]),
+    v('l',[S-16,140],[S,144],[S+6+B*.4,156],[S-2,160],[S-15,152]),v('d',[S-9,196],[S-18,184],[S-26,164],[S-20,166],[S-11,182],[S,190]),
+    v('a',[S-15,152],[S-12,154],[S-7,188],[S-9,190])];
+  const art=mark==='benek'?[[S-13,152],[S+1,162],[S-7,178,.6],[c+4,202],[c-4,218,.6],[c+3,240],[c-3,256,.6],[c+3,272],[c,290,.6]].map(([x,y,z=.8])=>spot('v',x,y,z)).flat():
+    [v('M',[S-7,138],[S+1,141],[S-3,156],[S-11,164],[S-10,150]),v('M',[S+9,154],[S+10,164],[S-1,174],[S-12,176],[S-1,166]),...[202,219,246,264,282].map(y=>v('M',[c+a,y-4],[c+a,y+4],[c,y+3],[c-a*.5,y-1],[c,y-3]))];
+  const side=mark==='benek'?[[W-9,230,.6],[W-12,246,.6],[W-7,262,.6]].flatMap(q=>spot('v',...q)):[226,239,253,266].map((y,n)=>{const e=[W+5,W+1,W-1,W+5][n];return v('M',[e,y-4],[e,y+3],[e-14,y+4],[e-22,y])});
+  const neck=[[0,184],[15,181],[28,170],[36,152],[40,133]],hole=[[55,135],[57,156],[63,172],[L-4,190]];
+  return{parts:[...body,...side,...limb,...art],neck,hole,top:[...neck,...hole,[L-1,206],[0,212]],band:[[0,206],[L-1,199],[L-2,210],[0,218]],
+    short:[[0,280],[H-5,271],[H,290],[H,312],[0,312]],waist:[[0,280],[H-5,271],[H-1,280],[0,290]]}}
 const KIND={boga:['Boğa',LV.map(l=>l[0]),{r:'#df4a4e',d:'#a8323a',l:'#f0787a',v:'#8c2a31'}],
   aslan:['Aslan',['Yavru Aslan','Genç Aslan','Avcı Aslan','Aslan','Azılı Aslan','Efsane Aslan'],{r:'#e3a33c',d:'#b06f1f',l:'#f4c878',v:'#8a5214',M:'#7d3518',N:'#a94c1f'},LION],
   ayi:['Ayı',['Yavru Ayı','Genç Ayı','Boz Ayı','Ayı','Azılı Ayı','Efsane Ayı'],{r:'#94603c',d:'#65402a',l:'#b98459',v:'#4d2f1e',M:'#573623',u:'#dcb78f',q:'#b88f69'},BEAR],
-  zebra:['Zebra',['Yavru Zebra','Genç Zebra','Çevik Zebra','Zebra','Azılı Zebra','Efsane Zebra'],{r:'#e9e7e3',d:'#b4b2b0',l:'#ffffff',v:'#8e8c8b',M:'#24272b',u:'#3a3e44',q:'#6a7078'},ZEBRA,STRIPE],
-  leopar:['Leopar',['Yavru Leopar','Genç Leopar','Avcı Leopar','Leopar','Azılı Leopar','Efsane Leopar'],{r:'#e2ae5a',d:'#b47c33',l:'#f3cf92',v:'#8f5f22',M:'#4a2c17',N:'#b9803a',q:'#a84c52'},LEOPARD,SPOTS],
-  kedi:['Kedi',['Yavru Kedi','Genç Kedi','Sokak Kedisi','Kedi','Azılı Kedi','Efsane Kedi'],{r:'#8f9aa6',d:'#657180',l:'#c3ccd5',v:'#4d5865',M:'#4c5764',u:'#e59da2',q:'#d9777e',G:'#c3dc6c'},CAT,STRIPE]};
+  zebra:['Zebra',['Yavru Zebra','Genç Zebra','Çevik Zebra','Zebra','Azılı Zebra','Efsane Zebra'],{r:'#e9e7e3',d:'#b4b2b0',l:'#ffffff',v:'#8e8c8b',M:'#24272b',u:'#3a3e44',q:'#6a7078'},ZEBRA,'cizgi'],
+  leopar:['Leopar',['Yavru Leopar','Genç Leopar','Avcı Leopar','Leopar','Azılı Leopar','Efsane Leopar'],{r:'#e2ae5a',d:'#b47c33',l:'#f3cf92',v:'#8f5f22',M:'#4a2c17',N:'#b9803a',q:'#a84c52'},LEOPARD,'benek'],
+  kedi:['Kedi',['Yavru Kedi','Genç Kedi','Sokak Kedisi','Kedi','Azılı Kedi','Efsane Kedi'],{r:'#8f9aa6',d:'#657180',l:'#c3ccd5',v:'#4d5865',M:'#4c5764',u:'#e59da2',q:'#d9777e',G:'#c3dc6c'},CAT,'cizgi']};
 // Cinsiyet hangi üçlünün görüneceğini belirler; karşılıklı sıradaki karaktere geçilir
 const SETS=[['boga','aslan','ayi'],['zebra','leopar','kedi']],herd=()=>SETS[prefs.cins==='k'?1:0];
 const kind=()=>herd()[Math.max(0,...SETS.map(x=>x.indexOf(prefs.hayvan)))],title=i=>KIND[kind()][1][i];
 const drawn={};
 function bull(i,cls='',half=300){
-  const kd=kind(),bulls=drawn[kd]??=[];if(!bulls[i]){const X=KIND[kd][2],[,,w0,arm0,neck0,horn,def]=LV[i],gold=i===5,her=SETS[1].includes(kd),w=w0*(her?.92:1),arm=arm0*(her?.84:1),neck=neck0*(her?.55:1);
-    const top=her?BRA:VEST,nk=her?BNECK:NECK,ho=her?BHOLE:HOLE,fold=her?[[[6,222],[138,216],[148,234],[6,238]]]:FOLD,[tc,tr,te,ti]=her?['#d8434a','#b5333b','#f6f4f1','#8f2830']:['#f4f2ee','#d3cfc8','#fff','#bdb8b0'];
-    const C={...X,k:'#0c0e10',d:mix(X.r,X.d,.35+.65*def),l:mix(X.r,X.l,def),w:'#f6f4f1',g:'#c9c6c2',e:'#7d262d'};
-    const mane=.55+.45*horn,at=(g,[x,y])=>g==='m'?[x*mane,70+(y-70)*mane]:g==='b'?[36+(x-36)*horn,34+(y-34)*horn]:g==='v'?[w*(Math.min(x,108)+Math.max(0,x-108)*arm),y<122?122-(122-y)*neck:y]:[x,y];
+  const kd=kind(),bulls=drawn[kd]??=[];if(!bulls[i]){const X=KIND[kd][2],[,,w,arm,neck,horn,def]=LV[i],gold=i===5,F=KIND[kd][4]&&her(i,KIND[kd][4]);
+    const top=F?F.top:VEST,nk=F?F.neck:NECK,ho=F?F.hole:HOLE,fold=F?[]:FOLD,[tc,tr,te,ti]=F?['#d8434a','#b5333b','#f6f4f1','#8f2830']:['#f4f2ee','#d3cfc8','#fff','#bdb8b0'];
+    const C={...X,a:mix(X.r,X.v,.12+.88*def),k:'#0c0e10',d:mix(X.r,X.d,.35+.65*def),l:mix(X.r,X.l,def),w:'#f6f4f1',g:'#c9c6c2',e:'#7d262d'};
+    const mane=.55+.45*horn,at=(g,[x,y])=>F?(g==='v'?[x,y]:[x*.84,132-(144-y)*.84]):g==='m'?[x*mane,70+(y-70)*mane]:g==='b'?[36+(x-36)*horn,34+(y-34)*horn]:g==='v'?[w*(Math.min(x,108)+Math.max(0,x-108)*arm),y<122?122-(122-y)*neck:y]:[x,y];
     const d=(p,m)=>'M'+p.map(([x,y])=>(m*x).toFixed(1)+' '+y.toFixed(1)).join('L')+'Z';
     let out='',ink='',skin='',vest='';
     const line=(p,m)=>'M'+p.map(a=>at('v',a)).map(([x,y])=>(m*x).toFixed(1)+' '+y.toFixed(1)).join('L'),two=p=>line(p,1)+line(p,-1);
     // Fitiller: atletin içinde kalan dikey çizgiler
     const V=top.map(a=>at('v',a));let rib='';
-    for(let x=4;x<200;x+=8){const ys=V.flatMap(([ax,ay],i)=>{const[bx,by]=V[(i+1)%V.length];return ax<=x!==bx<=x?[ay+(x-ax)*(by-ay)/(bx-ax)]:[]}).sort((a,b)=>a-b);
+    for(let x=F?3:4;x<200;x+=F?6:8){const ys=V.flatMap(([ax,ay],i)=>{const[bx,by]=V[(i+1)%V.length];return ax<=x!==bx<=x?[ay+(x-ax)*(by-ay)/(bx-ax)]:[]}).sort((a,b)=>a-b);
       for(let i=0;i+1<ys.length;i+=2)for(const m of[1,-1])rib+=`M${m*x} ${ys[i].toFixed(1)}V${ys[i+1].toFixed(1)}`}
-    vest=`<path d="${two(top)}" fill="#0c0e10" stroke="#0c0e10" stroke-width="7"/><path d="${two(top)}" fill="${tc}" stroke="${tc}" stroke-width="1"/><path class="rib" d="${rib}" stroke="${tr}" stroke-width="2.2"/><path d="${fold.map(p=>two(p)).join('')}" fill="${her?ti:'#8f8a83'}" opacity="${(.12+.4*def).toFixed(2)}"/><path d="${two(nk)+two(ho)}" fill="none" stroke="${te}" stroke-width="6"/><path d="${two(nk.map(([x,y])=>[x+(x?6:0),y+5]))+two(ho.map(([x,y])=>[x-6,y+3]))}" fill="none" stroke="${ti}" stroke-width="1.5"/>`;
-    if(her)vest+=`<path d="${two([[0,238],[153,231],[159,245],[0,253]])}" fill="#f6f4f1" stroke="#f6f4f1"/><path d="${two([[0,255],[159,247]])}" fill="none" stroke="#0c0e10" stroke-width="3"/>`;
-    if(i>3)vest=`<path d="${two([[230,230],[223,248],[231,266],[222,292]])+two([[204,240],[198,256],[206,274]])}" fill="none" stroke="${X.v}" stroke-width="3.5"/>`+vest;
-    if(gold)vest+=`<path d="${two([[46,150],[34,176],[16,194],[0,200]])}" fill="none" stroke="#0c0e10" stroke-width="13"/><path d="${two([[46,150],[34,176],[16,194],[0,200]])}" fill="none" stroke="#f2c14e" stroke-width="7" stroke-dasharray="8 3"/><path d="M0 192L17 209L0 234L-17 209Z" fill="#f2c14e" stroke="#0c0e10" stroke-width="4"/><path d="M0 192L17 209L0 234Z" fill="#c08a24"/>`;
-    const at0=BULL.findIndex(([g])=>g!=='v'),PARTS=[...BULL.slice(0,5),...MORE.slice(0,2),...BULL.slice(5,at0),...MORE.slice(2),...(her?[...SKIN,...KIND[kd][4]]:[]),0,...(KIND[kd][3]||[...BULL.slice(at0),...FACE])];
-    for(const part of PARTS){if(!part){out+=vest;continue}const[g,c,p]=part;const q=p.map(a=>at(g,a)),both=d(q,1)+d(q,-1),col=g==='b'&&gold?(c==='w'?'#f2c14e':'#c08a24'):C[c],join=g==='v'&&c!=='k'?(1-def)*9:q[0][0]===0?1:0;
+    vest=`<path d="${two(top)}" fill="#0c0e10" stroke="#0c0e10" stroke-width="7"/><path d="${two(top)}" fill="${tc}" stroke="${tc}" stroke-width="1"/><path class="rib" d="${rib}" stroke="${tr}" stroke-width="2.2"/><path d="${fold.map(p=>two(p)).join('')}" fill="#8f8a83" opacity="${(.12+.4*def).toFixed(2)}"/><path d="${two(nk)+two(ho)}" fill="none" stroke="${te}" stroke-width="${F?3.5:6}"/>${F?'':`<path d="${two(nk.map(([x,y])=>[x+(x?6:0),y+5]))+two(ho.map(([x,y])=>[x-6,y+3]))}" fill="none" stroke="${ti}" stroke-width="1.5"/>`}`;
+    if(F)vest+=`<path d="${two(F.band)}" fill="#f6f4f1"/><path d="${two(F.short)}" fill="${tc}" stroke="#0c0e10" stroke-width="4"/><path d="${two(F.waist)}" fill="#f6f4f1"/>`;
+    if(i>3&&!F)vest=`<path d="${two([[230,230],[223,248],[231,266],[222,292]])+two([[204,240],[198,256],[206,274]])}" fill="none" stroke="${X.v}" stroke-width="3.5"/>`+vest;
+    if(gold&&F)vest+=`<path d="${two([[27,130],[23,146],[11,158],[0,162]])}" fill="none" stroke="#0c0e10" stroke-width="9"/><path d="${two([[27,130],[23,146],[11,158],[0,162]])}" fill="none" stroke="#f2c14e" stroke-width="5" stroke-dasharray="6 2"/><path d="M0 156L10 166L0 180L-10 166Z" fill="#f2c14e" stroke="#0c0e10" stroke-width="3"/>`;
+    if(gold&&!F)vest+=`<path d="${two([[46,150],[34,176],[16,194],[0,200]])}" fill="none" stroke="#0c0e10" stroke-width="13"/><path d="${two([[46,150],[34,176],[16,194],[0,200]])}" fill="none" stroke="#f2c14e" stroke-width="7" stroke-dasharray="8 3"/><path d="M0 192L17 209L0 234L-17 209Z" fill="#f2c14e" stroke="#0c0e10" stroke-width="4"/><path d="M0 192L17 209L0 234Z" fill="#c08a24"/>`;
+    const at0=BULL.findIndex(([g])=>g!=='v'),PARTS=[...(F?F.parts:[...BULL.slice(0,5),...MORE.slice(0,2),...BULL.slice(5,at0),...MORE.slice(2)]),0,...(KIND[kd][3]||[...BULL.slice(at0),...FACE])];
+    for(const part of PARTS){if(!part){out+=vest;continue}const[g,c,p]=part;const q=p.map(a=>at(g,a)),both=d(q,1)+d(q,-1),col=g==='b'&&gold?(c==='w'?'#f2c14e':'#c08a24'):C[c],join=F?(q[0][0]===0?1:0):g==='v'&&c!=='k'?(1-def)*9:q[0][0]===0?1:0;
       if(c!=='l')ink+=both;out+=`<path d="${both}" fill="${col}"${join?` stroke="${col}" stroke-width="${join.toFixed(1)}"`:''}/>`}
     bulls[i]=`<path d="${ink}" fill="#0c0e10" stroke="#0c0e10" stroke-width="16" stroke-miterlimit="2"/>${out}`}
   return `<svg class="bull ${cls}" viewBox="${-half} -82 ${2*half} 382" preserveAspectRatio="xMidYMax" role="img" aria-label="${title(i)}">${bulls[i]}</svg>`}
-const fit=i=>Math.max(130,LV[i][2]*(108+132*LV[i][3])+10);
+const fit=i=>KIND[kind()][4]?SHAPE[i][0]+36:Math.max(130,LV[i][2]*(108+132*LV[i][3])+10);
 const lvl=m=>LV.findLastIndex(l=>m>=l[1]*1000);
 const total=(own=runs().filter(x=>!x.demo))=>(own.length?own:runs()).reduce((t,x)=>t+x.m,0);
 let peek=null,up=null;
